@@ -1,0 +1,6 @@
+# The website: sharshi.github.io/runs. GitHub builds it from this folder.
+title: Treadmile
+exclude: [SPEC.md]
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }

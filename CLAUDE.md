@@ -29,6 +29,7 @@ Personal running app for iPhone. People see the name Treadmile; the project, sch
 - `Runs/Core/HeatMath.swift`, `Runs/Image/HeatFilm.swift`: the heat map. It groups runs by city, finds the usual route, and draws the film live while saving it as a video, for any month or year. Nothing is made until a theme is picked and Make the film is tapped. Themes are in `Runs/Image/HeatTheme.swift`, including one built from the current look.
 - `Runs/Core/Hidden.swift`: everything kept off the pictures (home circle, painted roads, start and finish) and the one function that cuts a route. `Runs/Views/RoadPainter.swift` is where roads are painted.
 - `docs/images`: the README's pictures and GIFs. Make them only from invented runs in the simulator, never from real ones. The wall and banner used a scratch copy with extra invented routes in other cities.
+- `docs/` is also the website, sharshi.github.io/runs, built by GitHub Pages from `main`. The app and the App Store link to `/privacy`, which comes from `docs/privacy.md`, so don't move it.
 - `Tools/icon.swift`: draws the app icon. Change it there and rerun, not in the PNGs.
 
 ## Decisions so far

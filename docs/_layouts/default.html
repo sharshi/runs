@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.url == "/" %}Treadmile{% else %}{{ page.title }} | Treadmile{% endif %}</title>
+<meta name="description" content="Treadmile turns the runs in Apple Health into pictures and videos.">
+<meta name="theme-color" content="#0b4f43">
+<link rel="icon" href="{{ '/images/icon.png' | relative_url }}">
+<style>
+:root { --ground: #fff; --ink: #14302a; --soft: #48635c; --link: #0b6554; --band: #0b4f43; --line: #ffb7ce; }
+@media (prefers-color-scheme: dark) { :root { --ground: #0c1f1b; --ink: #e6f1ee; --soft: #a5bdb6; --link: #ffb7ce; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 18px/1.6 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+header { background: var(--band); border-bottom: 10px solid var(--line); }
+header a { display: flex; align-items: center; gap: 14px; max-width: 700px; margin: 0 auto; padding: 22px 24px; color: #fff; text-decoration: none; font-size: 26px; font-weight: 800; font-stretch: condensed; }
+header img { width: 48px; height: 48px; border-radius: 11px; box-shadow: 0 0 0 2px rgb(255 255 255 / .35); }
+main { max-width: 700px; margin: 0 auto; padding: 44px 24px 24px; }
+h1, h2 { line-height: 1.1; font-weight: 800; font-stretch: condensed; text-wrap: balance; }
+h1 { margin: 0 0 20px; font-size: clamp(38px, 8vw, 54px); letter-spacing: -.01em; }
+h2 { margin: 44px 0 8px; font-size: 26px; }
+p, ul { margin: 0 0 18px; }
+ul { padding-left: 22px; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--line); outline-offset: 3px; }
+main img { display: block; width: 100%; height: auto; margin: 28px 0; border-radius: 10px; }
+footer { max-width: 700px; margin: 32px auto 0; padding: 20px 24px 56px; color: var(--soft); font-size: 16px; }
+footer a { margin-right: 22px; }
+</style>
+</head>
+<body>
+<header><a href="{{ '/' | relative_url }}"><img src="{{ '/images/icon.png' | relative_url }}" alt="">Treadmile</a></header>
+<main>{{ content }}</main>
+<footer><a href="{{ '/privacy' | relative_url }}">Privacy policy</a><a href="https://github.com/sharshi/runs/issues">Help and feedback</a></footer>
+</body>
+</html>
