@@ -1,6 +1,6 @@
-# Runs
+# Treadmile
 
-Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`; read it before planning new work.
+Personal running app for iPhone. People see the name Treadmile; the project, scheme, folder and repo are still called Runs. The full feature list is in `docs/SPEC.md`; read it before planning new work.
 
 ## Working on it
 

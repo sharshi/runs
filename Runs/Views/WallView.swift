@@ -147,9 +147,9 @@ struct WallView: View {
     }
 
     private var title: (String, String) {
-        if reading { return ("Runs", "Reading Apple Health") }
+        if reading { return ("Treadmile", "Reading Apple Health") }
         if usingSamples { return ("Sample runs", "Made up, for trying out looks") }
-        guard let m = month else { return ("Runs", "") }
+        guard let m = month else { return ("Treadmile", "") }
         let metric = looks.current.metric, distance = String(format: "%.1f", m.meters / (metric ? 1000 : 1609.344))
         return (m.name, "\(distance) \(metric ? "km" : "mi") in \(m.count) \(m.count == 1 ? "run" : "runs")")
     }
@@ -182,7 +182,7 @@ struct WallView: View {
         switch health.state {
         case .unavailable: "Apple Health isn't available on this device."
         case .failed(let why): "Couldn't read Apple Health. \(why)"
-        default: "No runs in Apple Health yet. If you have some, open the Health app, tap your picture, then Apps, and let Runs read your data."
+        default: "No runs in Apple Health yet. If you have some, open the Health app, tap your picture, then Apps, and let Treadmile read your data."
         }
     }
 

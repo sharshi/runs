@@ -1,6 +1,6 @@
-<img src="docs/images/icon.png" width="80" alt="Runs app icon">
+<img src="docs/images/icon.png" width="80" alt="Treadmile app icon">
 
-# Runs
+# Treadmile
 
 I wanted nicer pictures of my runs, so I made this. It's an iPhone app that reads your runs from Apple Health and draws each one as a card you can share. It also makes videos of your month or year.
 
