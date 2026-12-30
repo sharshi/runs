@@ -62,7 +62,7 @@ struct SettingsView: View {
                     Button("Restore starter looks") { looks.restoreStarters() }.disabled(!looks.missingStarters)
                 } footer: { Text("Brings back any starter look you deleted. Your own looks stay as they are.") }
                 Section {
-                    Link("Privacy policy", destination: URL(string: "https://sharshi.github.io/runs/privacy")!)
+                    Link("Privacy policy", destination: URL(string: "https://www.sharshi.com/runs/privacy")!)
                     Link("Help and feedback", destination: URL(string: "https://github.com/sharshi/runs/issues")!)
                 } header: { Text("About") } footer: {
                     Text("Your runs come from Apple Health, and the app only reads them. Sample routes use street data © OpenStreetMap contributors.")

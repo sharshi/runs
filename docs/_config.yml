@@ -1,4 +1,4 @@
-# The website: sharshi.github.io/runs. GitHub builds it from this folder.
+# The website: www.sharshi.com/runs. GitHub builds it from this folder.
 title: Treadmile
 exclude: [SPEC.md]
 defaults:
