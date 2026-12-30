@@ -16,6 +16,35 @@ constexpr uint32_t kBucketMs = 10000;
 constexpr uint16_t kBuckets = 2160;                // six hours of 10 second counts
 constexpr uint8_t kBucketsPerChunk = 7;            // fits the smallest Bluetooth packet
 
+/// What the unit is mounted on. Each has its own calibration and sleep setting.
+enum class Profile : uint8_t { treadmill, bike, rower };
+constexpr uint8_t kProfiles = 3;
+/// The Bluetooth name, which is how the apps find the right unit.
+const char* profileName(Profile);
+/// Before calibration. The bike and rower figures are only placeholders.
+uint16_t defaultCircumference(Profile);
+
+// The idle times that can be chosen, in minutes. 0 never sleeps.
+constexpr uint8_t kSleepChoices[] = {0, 1, 2, 5, 10, 15, 30, 60};
+constexpr uint8_t kSleepChoiceCount = sizeof kSleepChoices;
+/// A treadmill unit runs off USB and stays awake; the others save their battery.
+uint8_t defaultSleepMinutes(Profile);
+
+/// Decides when a unit has been left alone long enough to sleep.
+class IdleTimer {
+public:
+  /// Returns false, and changes nothing, for a time that isn't in `kSleepChoices`.
+  bool setMinutes(uint8_t minutes);
+  uint8_t minutes() const { return kSleepChoices[choice_]; }
+  uint8_t choice() const { return choice_; }
+  void activity(uint64_t ms) { if (ms > last_) last_ = ms; }
+  bool expired(uint64_t ms) const;
+
+private:
+  uint8_t choice_ = 0;
+  uint64_t last_ = 0;
+};
+
 /// Turns the sensor's output changes into one pulse per magnet pass, ignoring noise.
 class PulseFilter {
 public:
@@ -67,13 +96,21 @@ private:
   uint8_t recentCount_ = 0, recentNext_ = 0;
 };
 
+// A session is kept through deep sleep by copying its bytes.
+static_assert(__is_trivially_copyable(Session), "Session is saved as bytes during sleep");
+
 // Packets. Each returns the number of bytes written. All are little-endian.
-size_t encodeStatus(const Session&, uint64_t ms, bool simulated, uint8_t out[20]);
+struct UnitState {
+  bool simulated = false;
+  Profile profile = Profile::treadmill;
+  uint8_t sleepChoice = 0;
+};
+size_t encodeStatus(const Session&, uint64_t ms, const UnitState&, uint8_t out[20]);
 size_t encodeLog(const Session&, uint16_t from, uint8_t out[20]);
 size_t encodeRsc(const Session&, uint64_t ms, uint8_t out[8]);    // Running Speed and Cadence, 0x2A53
 size_t encodeFtms(const Session&, uint64_t ms, uint8_t out[9]);   // Fitness Machine treadmill data, 0x2ACD
 
-enum class CommandKind : uint8_t { none, circumference, reset, log };
+enum class CommandKind : uint8_t { none, circumference, reset, log, profile, sleep };
 struct Command { CommandKind kind; uint16_t value; };
 Command parseCommand(const uint8_t* data, size_t length);
 

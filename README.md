@@ -69,9 +69,17 @@ Also needed, not ordered: a USB-C data cable and USB power.
 |---|---|
 | 3V3 | VCC |
 | GND | GND |
-| G22 | S |
+| G33 | S |
+
+The signal is on G33 because the board has to wake from deep sleep on it, and G22 can't do that.
 
 **Test the A3144 at 3.3 V before mounting it, and never wire it to the 5V pin.** The chip's datasheet asks for 4.5 V or more, so check that yours works ([how](docs/MONDAY.md#3-bench-test-the-sensor-at-33-v-before-mounting)).
+
+### Bike or rower, on battery
+
+The same firmware works with a magnet on an exercise bike's or rowing machine's flywheel. A unit set to **bike** or **rower** (in the app, or flashed with `pio run -e bike -t upload` or `-e rower`) has its own calibration and goes into deep sleep after 5 idle minutes. Turning the flywheel or pressing the button wakes it. A treadmill unit stays awake unless you turn sleep on. Bike and rower sessions show in the app but aren't saved to Apple Health.
+
+Battery life is limited by the sensor, which has to stay powered to wake the board. Expect several milliamps while asleep (not measured yet): days to a couple of weeks on a small battery, not months. **Many power banks switch off at so low a draw**, and then nothing can wake the unit, so use one with an always-on or low-current mode. Feed it through USB-C; don't wire a bare battery cell to the header pins.
 
 ### More
 

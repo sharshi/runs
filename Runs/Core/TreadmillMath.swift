@@ -2,9 +2,34 @@ import Foundation
 
 // The treadmill sensor's math. The packets are described in treadmile/PROTOCOL.md.
 
+/// What a Treadmile unit is mounted on. It matches `Profile` in the firmware.
+enum MachineProfile: Int, CaseIterable {
+    case treadmill, bike, rower
+
+    /// The unit's Bluetooth name.
+    var advertisedName: String {
+        switch self {
+        case .treadmill: "Treadmile"
+        case .bike: "Treadmile Bike"
+        case .rower: "Treadmile Rower"
+        }
+    }
+    var title: String {
+        switch self {
+        case .treadmill: "Treadmill"
+        case .bike: "Bike"
+        case .rower: "Rower"
+        }
+    }
+}
+
 /// What the sensor says once a second.
 struct TreadmillStatus: Equatable {
     var moving, active, simulated: Bool
+    var profile: MachineProfile
+    /// Idle minutes before the unit sleeps; 0 never does.
+    var sleepMinutes: Int
+    static let sleepChoices = [0, 1, 2, 5, 10, 15, 30, 60]
     var session, revolutions: Int
     /// Belt travel per pulse, in meters.
     var circumference: Double
@@ -18,6 +43,8 @@ struct TreadmillStatus: Equatable {
         func u16(_ i: Int) -> Int { Int(b[i]) | Int(b[i + 1]) << 8 }
         func u32(_ i: Int) -> Int { u16(i) | u16(i + 2) << 16 }
         moving = b[1] & 1 != 0; active = b[1] & 2 != 0; simulated = b[1] & 4 != 0
+        profile = MachineProfile(rawValue: Int(b[1] >> 3 & 3)) ?? .treadmill
+        sleepMinutes = Self.sleepChoices[Int(b[1] >> 5)]
         session = u16(2); revolutions = u32(4); circumference = Double(u16(8)) / 10_000
         elapsed = Double(u32(10)) / 1000; idle = Double(u32(14)) / 1000
         movingSeconds = Double(u16(18))
@@ -38,13 +65,15 @@ struct TreadmillLogChunk: Equatable {
 }
 
 enum TreadmillCommand {
-    case circumference(meters: Double), reset(session: Int), log(from: Int)
+    case circumference(meters: Double), reset(session: Int), log(from: Int), profile(MachineProfile), sleep(minutes: Int)
 
     var data: Data {
         let (code, value): (UInt8, Int) = switch self {
         case .circumference(let meters): (1, Int((meters * 10_000).rounded()))
         case .reset(let session): (2, session)
         case .log(let from): (3, from)
+        case .profile(let machine): (4, machine.rawValue)
+        case .sleep(let minutes): (5, minutes)
         }
         return Data([code, UInt8(value & 0xFF), UInt8(value >> 8 & 0xFF)])
     }
@@ -163,6 +192,8 @@ struct TreadmillTally {
 
     /// `sinceStart` is how long ago the workout began, in seconds.
     mutating func update(_ s: TreadmillStatus, sinceStart: Double) {
+        // A bike or rower's turns are never a run.
+        guard s.profile == .treadmill else { speed = 0; return }
         if s.simulated { pretend = true }
         guard s.active else { speed = 0; return }
         if s.session != session || s.revolutions < revolutions {

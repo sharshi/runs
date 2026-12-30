@@ -94,7 +94,7 @@ final class WatchWorkout: NSObject {
         phase = .saving
         let end = Date.now
         // Without the sensor at the end, the distance may be short. The iPhone can still fill it in.
-        let complete = sensor.status != nil && tally.session != nil
+        let complete = sensor.status?.profile == .treadmill && tally.session != nil
         await writeDistance()
         session.stopActivity(with: end)
         do {

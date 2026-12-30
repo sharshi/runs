@@ -150,6 +150,11 @@ let status = TreadmillStatus(Data([1, 3, 7, 0, 0x59, 2, 0, 0, 0xD0, 0x07, 0x54, 
 check(status?.moving == true && status?.active == true && status?.simulated == false && status?.session == 7 && status?.revolutions == 601, "treadmill status")
 check(status?.circumference == 0.2 && status?.elapsed == 60.5 && status?.idle == 0.5 && status?.movingSeconds == 60, "treadmill status times")
 check(TreadmillStatus(Data([2, 0])) == nil, "short status")
+check(status?.profile == .treadmill && status?.sleepMinutes == 0, "a treadmill unit stays awake")
+var rowing: [UInt8] = [1, 0x70]
+rowing += [UInt8](repeating: 0, count: 18)
+check(TreadmillStatus(Data(rowing))?.profile == .rower && TreadmillStatus(Data(rowing))?.sleepMinutes == 5, "unit profile and sleep")
+check(TreadmillCommand.profile(.rower).data == Data([4, 2, 0]) && TreadmillCommand.sleep(minutes: 15).data == Data([5, 15, 0]), "unit commands")
 let chunk = TreadmillLogChunk(Data([7, 0, 5, 0, 7, 0, 100, 0, 1, 0]))
 check(chunk?.session == 7 && chunk?.from == 5 && chunk?.total == 7 && chunk?.counts == [100, 1], "treadmill log")
 check(TreadmillCommand.circumference(meters: 0.16).data == Data([1, 0x40, 0x06]) && TreadmillCommand.log(from: 300).data == Data([3, 44, 1]), "treadmill commands")
@@ -202,6 +207,12 @@ var late = TreadmillTally()
 late.update(said(3, 5000, elapsed: 900), sinceStart: 0)
 late.update(said(3, 5010, elapsed: 901, pretend: true), sinceStart: 1)
 check(abs(late.meters - 2) < 1e-9 && late.startedEarlier && late.pretend, "an older session only counts from the start of the workout")
+
+var cycling = TreadmillTally()
+var onBike: [UInt8] = [1, 0x0B, 1, 0, 200, 0, 0, 0, 0x70, 0x17]
+onBike += [UInt8](repeating: 0, count: 10)
+cycling.update(TreadmillStatus(Data(onBike))!, sinceStart: 60)
+check(cycling.meters == 0 && cycling.session == nil, "a bike unit isn't a run")
 
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

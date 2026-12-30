@@ -26,6 +26,8 @@ final class TreadmillStore {
     /// Returns what to tell you.
     func finish(_ sensor: TreadmillSensor) async throws -> String {
         guard let s = sensor.status, s.active else { throw Problem(errorDescription: "The sensor has no run to save.") }
+        // Only a treadmill's distance is a running workout.
+        guard s.profile == .treadmill else { throw Problem(errorDescription: "Only treadmill runs are saved.") }
         // A pretend belt never stops, so it can be ended any time.
         guard !s.moving || s.simulated else { throw Problem(errorDescription: "Stop the belt first.") }
         let now = sensor.statusAt

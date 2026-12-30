@@ -56,6 +56,8 @@ Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`;
 
 - The treadmill sensor keeps the run itself, so the iPhone app needs no background Bluetooth.
 - The Watch turns off its own distance estimate, and marks its workout with `TreadmillMath.exactKey`. The iPhone never writes a second workout beside a marked one.
+- The sensor signal is on G33, not G22, because deep sleep can only wake on an RTC pin.
+- Calibration and sleep time are stored on each unit, per machine (treadmill, bike, rower), never on the phone. Treadmill units don't sleep by default. Only treadmill runs go to Health.
 - The product name Treadmile covers the sensor, its Watch app and the README title. The iPhone app is still Runs.
 - A Watch workout can't be edited, so its treadmill distance is replaced inside Runs only, and the app's own copy is hidden (`TreadmillMath.match`).
 
@@ -63,6 +65,7 @@ Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`;
 
 - Apple Maps snapshots can't recolor single streets or hide street names. Tint, wash and saturation apply to the whole map. OpenFreeMap was discussed as a second map source.
 - Treadmile hasn't run on real hardware yet. Parts arrive January 4, 2027.
+- A sleeping unit still powers the Hall sensor (several mA), and many power banks switch off at that draw.
 - The Watch app doesn't pick a workout back up if it crashes mid-run. The sensor still has the distance, so save from the iPhone.
 - Heart rate drift is rough: it uses GPS distance and includes the warm-up.
 

@@ -20,6 +20,7 @@ struct TreadmillView: View {
     var body: some View {
         @Bindable var treadmill = treadmill
         Form {
+            unit
             current
             Section {
                 Picker("Save to Apple Health", selection: $treadmill.saving) {
@@ -40,53 +41,86 @@ struct TreadmillView: View {
         .alert("Treadmile", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {} message: { Text(message ?? "") }
     }
 
+    /// Bike and rower units count and calibrate, but save nothing to Health.
+    private var isTreadmill: Bool { sensor.machine == .treadmill }
+    private var wheel: String { switch sensor.machine { case .treadmill: "Belt"; case .bike, .rower: "Flywheel" } }
+
+    private var unit: some View {
+        Section {
+            Picker("Connect to", selection: Binding(get: { sensor.machine }, set: { mark = nil; sensor.look(for: $0) })) {
+                ForEach(MachineProfile.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            if let s = sensor.status {
+                Picker("This unit is on a", selection: Binding(get: { s.profile }, set: { mark = nil; sensor.move(to: $0) })) {
+                    ForEach(MachineProfile.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                // Changing machine clears the sensor, so save a treadmill run first.
+                .disabled(s.moving || (s.profile == .treadmill && s.active))
+                Picker("Sleep when idle", selection: Binding(get: { s.sleepMinutes }, set: { sensor.send(.sleep(minutes: $0)) })) {
+                    ForEach(TreadmillStatus.sleepChoices, id: \.self) { Text($0 == 0 ? "Never" : "After \($0) min").tag($0) }
+                }
+            }
+        } header: { Text("Unit") } footer: {
+            Text("Leave sleep off for a treadmill unit on USB power. A sleeping unit wakes when its wheel turns or its button is pressed.")
+        }
+    }
+
     private var current: some View {
         Section {
             if case .unavailable(let why) = sensor.link {
                 Text(why)
             } else if let s = sensor.status, sensor.link == .connected {
-                LabeledContent("Belt", value: s.moving ? "Moving" : "Stopped")
+                LabeledContent(wheel, value: s.moving ? "Moving" : "Stopped")
                 if s.active {
                     LabeledContent("Distance", value: distance(Double(s.revolutions) * sensor.circumference))
                     LabeledContent("Moving time", value: RunNumbers.clock(s.movingSeconds))
-                    Button(s.simulated ? "End pretend run" : "Finish and save") { attempt { message = try await treadmill.finish(sensor) } }
-                        .disabled(busy || (s.moving && !s.simulated))
+                    if s.profile == .treadmill {
+                        Button(s.simulated ? "End pretend run" : "Finish and save") { attempt { message = try await treadmill.finish(sensor) } }
+                            .disabled(busy || (s.moving && !s.simulated))
+                    } else {
+                        Button("Start over") { sensor.send(.reset(session: s.session)) }.disabled(s.moving)
+                    }
                 }
             } else {
                 LabeledContent("Sensor", value: "Looking")
             }
-        } header: { Text(sensor.status?.simulated == true ? "Pretend run" : "This run") } footer: {
-            Text("The sensor counts on its own, so the phone can be anywhere while you run. Save before your next run: after 30 minutes' rest, moving the belt starts a new one.")
+        } header: { Text(sensor.status?.simulated == true ? "Pretend run" : isTreadmill ? "This run" : "This session") } footer: {
+            Text(isTreadmill ? "The sensor counts on its own, so the phone can be anywhere while you run. Save before your next run: after 30 minutes' rest, moving the belt starts a new one."
+                 : "Bike and rower sessions are shown here only. Nothing is written to Apple Health.")
         }
     }
 
     private var calibration: some View {
         Section {
-            LabeledContent("Belt travel per pulse", value: String(format: "%.1f mm", sensor.circumference * 1000))
-            Picker("Method", selection: $byLaps) { Text("Known distance").tag(false); Text("Belt laps").tag(true) }.pickerStyle(.segmented)
+            LabeledContent("\(wheel == "Belt" ? "Belt travel" : "Distance") per pulse", value: String(format: "%.1f mm", sensor.circumference * 1000))
+            if isTreadmill { Picker("Method", selection: $byLaps) { Text("Known distance").tag(false); Text("Belt laps").tag(true) }.pickerStyle(.segmented) }
             if let mark, let s = sensor.status, s.session == mark.session {
                 let pulses = s.revolutions - mark.revolutions
                 LabeledContent("Pulses counted", value: "\(pulses)")
-                TextField(byLaps ? "Belt length in \(metric ? "cm" : "inches")" : "Distance covered in \(metric ? "km" : "miles")", text: $amount).keyboardType(.decimalPad)
-                if byLaps { TextField("Times the mark came round", text: $laps).keyboardType(.numberPad) }
+                TextField(usesLaps ? "Belt length in \(metric ? "cm" : "inches")" : "Distance covered in \(metric ? "km" : "miles")", text: $amount).keyboardType(.decimalPad)
+                if usesLaps { TextField("Times the mark came round", text: $laps).keyboardType(.numberPad) }
                 Button("Use this") { finishCalibration(pulses) }
                 Button("Cancel", role: .cancel) { self.mark = nil }
             } else {
                 Button("Start counting") {
                     guard let s = sensor.status else { return }
                     // Before the first pulses there's no run yet, and the next one gets a new number.
-                    if s.active { mark = (s.session, s.revolutions) } else { message = "Start the belt first, then tap Start counting." }
+                    if s.active { mark = (s.session, s.revolutions) } else { message = "Get the \(wheel.lowercased()) moving first, then tap Start counting." }
                 }
                 .disabled(sensor.link != .connected)
             }
         } header: { Text("Calibration") } footer: {
-            Text(byLaps ? "Most accurate. Measure the whole belt loop, mark the belt, and count 10 or more times round." : "Walk at least half a mile, then enter what the treadmill shows.")
+            Text(usesLaps ? "Most accurate. Measure the whole belt loop, mark the belt, and count 10 or more times round."
+                 : isTreadmill ? "Walk at least half a mile, then enter what the treadmill shows." : "Do a few minutes, then enter the distance the machine shows.")
         }
     }
 
+    /// Belt laps only make sense on a treadmill.
+    private var usesLaps: Bool { byLaps && isTreadmill }
+
     private func finishCalibration(_ pulses: Int) {
         let number = { (s: String) in Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
-        let result = byLaps
+        let result = usesLaps
             ? TreadmillMath.circumference(beltMeters: number(amount) * (metric ? 0.01 : 0.0254), laps: Int(number(laps)), pulses: pulses)
             : TreadmillMath.circumference(meters: number(amount) * (metric ? 1000 : 1609.344), pulses: pulses)
         guard let result else { message = "Those numbers don't add up. Check them, and count at least 20 pulses."; return }

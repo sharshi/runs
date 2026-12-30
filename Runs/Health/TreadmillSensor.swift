@@ -13,10 +13,11 @@ final class TreadmillSensor: NSObject {
     private(set) var status: TreadmillStatus?
     /// When `status` arrived, which dates the run.
     private(set) var statusAt = Date.now
-    /// Belt travel per pulse in meters, once you've calibrated. Otherwise the sensor's own figure is used.
-    private(set) var calibration = UserDefaults.standard.object(forKey: "treadmillCircumference") as? Double
+    /// Which unit to look for, by its Bluetooth name. The Watch only ever wants the treadmill's.
+    private(set) var machine = MachineProfile(rawValue: UserDefaults.standard.integer(forKey: "treadmileMachine")) ?? .treadmill
 
-    var circumference: Double { calibration ?? status?.circumference ?? 0.16 }
+    /// Travel per pulse in meters. The unit keeps its own, so one machine's figure can't end up on another.
+    var circumference: Double { status?.circumference ?? 0.16 }
 
     /// Called for every status, about once a second. The Watch counts distance from it.
     @ObservationIgnored var onStatus: (@MainActor (TreadmillStatus) -> Void)?
@@ -66,10 +67,26 @@ final class TreadmillSensor: NSObject {
         peripheral.writeValue(command.data, for: control, type: .withResponse)
     }
 
-    func calibrate(_ meters: Double) {
-        calibration = meters
-        UserDefaults.standard.set(meters, forKey: "treadmillCircumference")
-        send(.circumference(meters: meters))
+    func calibrate(_ meters: Double) { send(.circumference(meters: meters)) }
+
+    /// Drops the unit in hand and looks for the one on another machine.
+    func look(for new: MachineProfile) {
+        guard new != machine else { return }
+        remember(new)
+        let wasWanted = wanted
+        stop()
+        if wasWanted { start() }
+    }
+
+    /// Tells the connected unit it's now on another machine. It takes that name, and that machine's settings.
+    func move(to new: MachineProfile) {
+        remember(new)
+        send(.profile(new))
+    }
+
+    private func remember(_ new: MachineProfile) {
+        machine = new
+        UserDefaults.standard.set(new.rawValue, forKey: "treadmileMachine")
     }
 
     /// The sensor's 10 second counts for the current run, fetched a few at a time.
@@ -110,6 +127,7 @@ extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover found: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
         MainActor.assumeIsolated {
+            guard advertisementData[CBAdvertisementDataLocalNameKey] as? String == machine.advertisedName else { return }
             central.stopScan()
             peripheral = found
             found.delegate = self
@@ -145,9 +163,7 @@ extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
             for c in service.characteristics ?? [] {
                 if c.uuid == Self.controlID { control = c } else { p.setNotifyValue(true, for: c) }
             }
-            guard control != nil else { return }
-            link = .connected
-            if let calibration { send(.circumference(meters: calibration)) }
+            if control != nil { link = .connected }
         }
     }
 

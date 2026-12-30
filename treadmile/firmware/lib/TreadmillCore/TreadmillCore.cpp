@@ -3,6 +3,35 @@
 
 namespace treadmill {
 
+const char* profileName(Profile p) {
+  switch (p) {
+    case Profile::bike: return "Treadmile Bike";
+    case Profile::rower: return "Treadmile Rower";
+    default: return "Treadmile";
+  }
+}
+
+uint16_t defaultCircumference(Profile p) {
+  switch (p) {
+    case Profile::bike: return 6000;
+    case Profile::rower: return 5000;
+    default: return kDefaultCircumference;
+  }
+}
+
+uint8_t defaultSleepMinutes(Profile p) { return p == Profile::treadmill ? 0 : 5; }
+
+bool IdleTimer::setMinutes(uint8_t minutes) {
+  for (uint8_t i = 0; i < kSleepChoiceCount; i++) {
+    if (kSleepChoices[i] == minutes) { choice_ = i; return true; }
+  }
+  return false;
+}
+
+bool IdleTimer::expired(uint64_t ms) const {
+  return choice_ != 0 && ms >= last_ && ms - last_ >= uint64_t(minutes()) * 60000;
+}
+
 bool PulseFilter::edge(bool low, uint64_t us) {
   if (low == low_) return false;  // a repeated level means an edge was too short to see
   low_ = low;
@@ -79,10 +108,11 @@ struct Writer {
 uint16_t clamp16(double v) { return v > 65535 ? 65535 : v < 0 ? 0 : uint16_t(v + 0.5); }
 }
 
-size_t encodeStatus(const Session& s, uint64_t ms, bool simulated, uint8_t out[20]) {
+size_t encodeStatus(const Session& s, uint64_t ms, const UnitState& unit, uint8_t out[20]) {
   Writer w{out};
   w.u8(1);
-  w.u8((s.moving(ms) ? 1 : 0) | (s.active() ? 2 : 0) | (simulated ? 4 : 0));
+  w.u8((s.moving(ms) ? 1 : 0) | (s.active() ? 2 : 0) | (unit.simulated ? 4 : 0)
+       | uint8_t(unit.profile) << 3 | (unit.sleepChoice & 7) << 5);
   w.u16(s.active() ? s.id() : 0);
   w.u32(s.revolutions());
   w.u16(s.circumference());
@@ -128,6 +158,8 @@ Command parseCommand(const uint8_t* d, size_t length) {
     case 1: return {CommandKind::circumference, value};
     case 2: return {CommandKind::reset, value};
     case 3: return {CommandKind::log, value};
+    case 4: return {CommandKind::profile, value};
+    case 5: return {CommandKind::sleep, value};
     default: return {CommandKind::none, 0};
   }
 }

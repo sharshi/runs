@@ -28,10 +28,10 @@ The wires are male-to-female: **male end into the ATOM Lite's socket, female end
 |---|---|---|
 | **3V3** | red | **VCC** (`+`, usually the middle pin) |
 | **GND** | black | **GND** (`−`) |
-| **G22** | yellow | **S** (signal) |
+| **G33** | yellow | **S** (signal) |
 
 - [ ] Go by the labels printed on your sensor board; clones differ.
-- [ ] **Never use the ATOM's 5V pin.** The sensor's output follows its supply, and 5 V on G22 can damage the board.
+- [ ] **Never use the ATOM's 5V pin.** The sensor's output follows its supply, and 5 V on G33 can damage the board.
 - [ ] One wire is 20 cm. If you need more, plug a second one's male end into the first one's female end.
 
 ## 2. Flash it
@@ -40,7 +40,7 @@ The wires are male-to-female: **male end into the ATOM Lite's socket, female end
 cd treadmile/firmware && pio run -e atom -t upload && pio device monitor
 ```
 
-You should see `Treadmile ready. 160.0 mm per pulse.` and a blinking blue light. If no serial port appears, try another
+You should see `Treadmile ready. 160.0 mm per pulse, sleep after 0 min (0 = never).` and a blinking blue light. If no serial port appears, try another
 cable, then M5Stack's USB driver.
 
 | Light | Meaning |
@@ -51,6 +51,7 @@ cable, then M5Stack's USB driver.
 | amber | stopped partway through a run |
 | purple | pretending |
 | red | refused to pretend, because a real run is waiting |
+| off | asleep (only with sleep turned on), or no power |
 
 ## 3. Bench test the sensor at 3.3 V, before mounting
 
@@ -80,6 +81,20 @@ or power it from 5 V only with a voltage divider on S.
 - [ ] Real iPhone test: wave the magnet for a minute, wait a few seconds, tap **Finish and save**. Check the run in the
       Health app, then delete it (swipe the row under Saved).
 
+## Optional: sleep, and a bike or rower unit
+
+- [ ] In Runs, Settings, Treadmill sensor, set **Sleep when idle** to 1 minute. Leave the magnet alone: the light
+      goes out and the app loses the sensor.
+- [ ] Wave the magnet: it should reappear within a few seconds. Sleep again, and wake it with the button.
+- [ ] Sleep it with the magnet held right at the sensor, then take the magnet away. It should still wake.
+- [ ] Pedal or wave long enough to count a distance, let it sleep, wake it: the count should still be there.
+- [ ] Set the treadmill unit back to **Never**.
+- [ ] For a bike or rower, flash with `pio run -e bike -t upload` (or `-e rower`), and in the app choose it under
+      **Connect to**. A board that's been set up before keeps its stored machine: change it under
+      **This unit is on a**. Then calibrate by known distance; the starting figures are placeholders.
+- [ ] On battery, check that the power bank is still on after 30 minutes of the unit sleeping. If it isn't, it
+      can't wake: use a bank with an always-on mode.
+
 ## 5. Mount it
 
 > **Safety:** unplug the treadmill and take out the safety key before removing any cover. There's mains voltage
@@ -92,7 +107,7 @@ or power it from 5 V only with a voltage divider on S.
 - [ ] Turn the belt by hand: exactly **one** flash per roller turn.
 - [ ] Refit the cover and put the ATOM somewhere outside it if you can.
 
-## 6. Calibrate (Runs, Settings, Treadmill sensor)
+## 6. Calibrate the treadmill (Runs, Settings, Treadmill sensor)
 
 **Belt laps (best):**
 
