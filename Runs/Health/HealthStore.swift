@@ -31,7 +31,16 @@ final class HealthStore {
             ).result(for: store)
             details.removeAll()
             workouts = Dictionary(found.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
-            runs = found.map(Self.summary)
+            // The treadmill sensor's distance goes on the matching workouts, and the app's own duplicates are left out.
+            let match = TreadmillMath.match(found.map {
+                TreadmillMath.Workout(id: $0.uuid.uuidString, start: $0.startDate, end: $0.endDate, ours: $0.sourceRevision.source == HKSource.default(),
+                      indoor: $0.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true)
+            }, TreadmillRecords.load())
+            runs = found.filter { !match.hidden.contains($0.uuid.uuidString) }.map {
+                var run = Self.summary($0)
+                if let meters = match.meters[run.id] { run.meters = meters; run.sensorMeters = meters }
+                return run
+            }
             state = .ready
         } catch {
             state = .failed(error.localizedDescription)
@@ -42,11 +51,12 @@ final class HealthStore {
     func detail(for summary: RunSummary, remember: Bool = true) async throws -> RunDetail {
         if summary.isSample, let s = SampleRuns.all.first(where: { $0.id == summary.id }) { return s }
         if let known = details[summary.id] { return known }
-        let detail: RunDetail
+        var detail: RunDetail
         if let saved = await RunFiles.load(summary) { detail = saved } else {
             guard let w = workouts[summary.id] else { throw CocoaError(.fileNoSuchFile) }
             detail = try await Self.read(w, summary, store)
         }
+        if let meters = summary.sensorMeters { detail.numbers.meters = meters }
         // Don't remember a run without its route.
         if detail.awaitingRoute { awaiting.insert(summary.id); return detail }
         if awaiting.remove(summary.id) != nil && !detail.points.isEmpty { lateRoutes.insert(summary.id) }
@@ -78,9 +88,17 @@ final class HealthStore {
             .map { TrackPoint(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude, altitude: $0.altitude, time: $0.timestamp.timeIntervalSince(w.startDate)) }
 
         let perMinute = HKUnit.count().unitDivided(by: .minute())
-        let beats = try await HKSampleQueryDescriptor(
+        var found = try await HKSampleQueryDescriptor(
             predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: mine)], sortDescriptors: [SortDescriptor(\.startDate)]
-        ).result(for: store).map { HeartSample(time: $0.startDate.timeIntervalSince(w.startDate), bpm: $0.quantity.doubleValue(for: perMinute)) }
+        ).result(for: store)
+        // A treadmill run the app wrote has no heart rate of its own, so take what the Watch measured meanwhile.
+        if found.isEmpty && w.sourceRevision.source == HKSource.default() {
+            let during = HKQuery.predicateForSamples(withStart: w.startDate, end: w.endDate)
+            found = try await HKSampleQueryDescriptor(
+                predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: during)], sortDescriptors: [SortDescriptor(\.startDate)]
+            ).result(for: store)
+        }
+        let beats = found.map { HeartSample(time: $0.startDate.timeIntervalSince(w.startDate), bpm: $0.quantity.doubleValue(for: perMinute)) }
 
         var n = RunNumbers()
         n.date = w.startDate

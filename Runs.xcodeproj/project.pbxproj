@@ -170,6 +170,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Runs;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Runs uses Bluetooth to read your treadmill sensor.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Runs saves the treadmill runs measured by your sensor to Apple Health.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Runs reads your workouts, routes, heart rate and steps to show your stats and make share images. Nothing leaves your phone except map areas and a rough spot for city names, which it asks Apple for.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Runs saves share images to your photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -198,6 +200,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Runs;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Runs uses Bluetooth to read your treadmill sensor.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Runs saves the treadmill runs measured by your sensor to Apple Health.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Runs reads your workouts, routes, heart rate and steps to show your stats and make share images. Nothing leaves your phone except map areas and a rough spot for city names, which it asks Apple for.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Runs saves share images to your photos when you ask it to.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

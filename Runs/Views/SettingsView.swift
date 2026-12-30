@@ -35,6 +35,9 @@ struct SettingsView: View {
                         Button("Turn on notifications in iPhone Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
                     }
                 } header: { Text("Notifications") } footer: { Text("When a run syncs, you get a notification. Tap it to open the run in a new random look, ready to share. Recaps are announced on the first of the month.") }
+                Section("Treadmill") {
+                    NavigationLink("Treadmill sensor") { TreadmillView() }
+                }
                 Section {
                     Toggle("Hide start and finish", isOn: $privacy.hideEnds).tint(.green)
                 } header: { Text("Privacy") } footer: { Text("Leaves a stretch off each end of the line. Your stats still cover the whole run.") }
@@ -65,7 +68,7 @@ struct SettingsView: View {
                     Link("Privacy policy", destination: URL(string: "https://github.com/sharshi/runs/blob/main/docs/privacy.md")!)
                     Link("Help and feedback", destination: URL(string: "https://github.com/sharshi/runs/issues")!)
                 } header: { Text("About") } footer: {
-                    Text("Your runs come from Apple Health, and the app only reads them. Sample routes use street data © OpenStreetMap contributors.")
+                    Text("Your runs come from Apple Health. The app only reads them, apart from the treadmill runs you save with its sensor. Sample routes use street data © OpenStreetMap contributors.")
                 }
             }
             .fullScreenCover(isPresented: $painting) { RoadPainter(runs: runs, start: privacy.hidden) }

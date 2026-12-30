@@ -36,6 +36,39 @@ Sharing a map of your runs can show people where you live. By default the app cu
 
 There's no account or server. The app does ask Apple for map images, and sends it a rough location to look up city names.
 
+## Treadmill sensor (DIY)
+
+GPS is no help indoors. A magnet on the treadmill's front roller and a $6 sensor measure the belt instead, and the app saves the run to Apple Health, next to your Watch's heart rate. Parts arrive Monday, January 4, 2027; it hasn't run on real hardware yet.
+
+![How the sensor works: magnet on the roller, Hall sensor, three jumper wires, ATOM Lite, Bluetooth to the Runs app, then Apple Health with Apple Watch heart rate](docs/treadmill-overview.svg)
+
+### Parts
+
+| Part | Price |
+|---|---|
+| M5Stack Official ATOM Lite (ESP32-PICO-D4, USB-C, BLE + Wi-Fi; bottom female header sockets 3V3, GND, G22, G19, G23, G33, G21, G25) | not listed |
+| [Ransanx KY-003 Hall Effect Sensor Module A3144E, 3.3V–5V, 6-pack](https://www.amazon.com/dp/B0F32JZWM7) | $5.99 |
+| [California JOS 40pcs 20 cm Male-to-Female Dupont Jumper Wires](https://www.amazon.com/dp/B0BRTHR2RL) | $4.59 |
+| Magnet: use the front roller's own if it has one. Cuttable bendy magnet rolls (on hand) for first tests | |
+
+Also needed, not ordered: a USB-C data cable and USB power.
+
+### Wiring
+
+| ATOM Lite | KY-003 |
+|---|---|
+| 3V3 | VCC |
+| GND | GND |
+| G22 | S |
+
+**Test the A3144 at 3.3 V before mounting it, and never wire it to the 5V pin.** The chip's datasheet asks for 4.5 V or more, so check that yours works ([how](docs/MONDAY.md#3-bench-test-the-sensor-at-33-v-before-mounting)).
+
+### More
+
+- [Monday checklist](docs/MONDAY.md): wiring, bench test, flashing, mounting and calibration
+- [Firmware](treadmill-sensor/firmware), built with PlatformIO
+- [Bluetooth protocol](treadmill-sensor/PROTOCOL.md)
+
 ## Building it
 
 You need Xcode (I use 27) and iOS 17 or later. There are no packages to install.
@@ -51,7 +84,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yourname.runs
 
 It's in `.gitignore`, so your team ID won't get committed.
 
-The layout, stats and privacy code is in `Runs/Core` and has tests that run without Xcode:
+The layout, stats, privacy and treadmill math code is in `Runs/Core` and has tests that run without Xcode:
 
 ```sh
 swiftc -O -swift-version 5 Runs/Core/*.swift Checks/main.swift -o /tmp/runs-check && /tmp/runs-check

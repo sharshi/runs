@@ -52,13 +52,13 @@ enum CardFiles {
         return url
     }()
 
-    private struct Key: Encodable { var run: String; var style: ImageStyle; var hidden: Hidden; var locale: String }
+    private struct Key: Encodable { var run: String; var style: ImageStyle; var hidden: Hidden; var locale: String; var meters: Double? }
 
     /// Named after everything that affects the picture.
     static func file(for c: Card) async -> URL {
         var style = c.style; style.id = UUID(uuid: UUID_NULL); style.name = ""
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        let key = Key(run: c.run.id, style: style, hidden: c.hidden, locale: Locale.current.identifier)
+        let key = Key(run: c.run.id, style: style, hidden: c.hidden, locale: Locale.current.identifier, meters: c.run.sensorMeters)
         let hash = SHA256.hash(data: (try? encoder.encode(key)) ?? Data())
         return folder.appending(path: hash.map { String(format: "%02x", $0) }.joined())
     }

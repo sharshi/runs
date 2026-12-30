@@ -8,6 +8,8 @@ struct RunSummary: Identifiable, Hashable {
     var meters: Double
     var seconds: Double
     var isSample = false
+    /// The treadmill sensor's distance, when it replaces what Health has.
+    var sensorMeters: Double?
 }
 
 /// A run with its route and numbers loaded.

@@ -145,5 +145,35 @@ check(facts(false, true, 8046.72) == ("3 runs, longest 10.00 mi", "11 miles more
 check(facts(false, false, 8046.72).1 == "2 h 25 min of running" && facts(false, true, 90000).1 == "2 h 25 min of running" && facts(false, true, 0).1 == "2 h 25 min of running", "no comparison when it isn't over, isn't more, or there's nothing before")
 check(facts(true, false, 0, metric: true) == ("3 runs, longest 16.09 km", "Most in month 7, 18 km"), "best month")
 
+// The treadmill sensor. The bytes are the ones the firmware's tests expect.
+let status = TreadmillStatus(Data([1, 3, 7, 0, 0x59, 2, 0, 0, 200, 0, 0x54, 0xEC, 0, 0, 0xF4, 1, 0, 0, 60, 0]))
+check(status?.moving == true && status?.active == true && status?.simulated == false && status?.session == 7 && status?.revolutions == 601, "treadmill status")
+check(status?.circumferenceMm == 200 && status?.elapsed == 60.5 && status?.idle == 0.5 && status?.movingSeconds == 60, "treadmill status times")
+check(TreadmillStatus(Data([2, 0])) == nil, "short status")
+let chunk = TreadmillLogChunk(Data([7, 0, 5, 0, 7, 0, 100, 0, 1, 0]))
+check(chunk?.session == 7 && chunk?.from == 5 && chunk?.total == 7 && chunk?.counts == [100, 1], "treadmill log")
+check(TreadmillCommand.circumference(mm: 160).data == Data([1, 160, 0]) && TreadmillCommand.log(from: 300).data == Data([3, 44, 1]), "treadmill commands")
+
+let began = Date(timeIntervalSince1970: 1_800_000_000)
+let belted = TreadmillRecord(session: 7, start: began, end: began.addingTimeInterval(45), revolutions: 250, circumference: 0.2, movingSeconds: 35, counts: [100, 0, 50, 50, 50])
+check(abs(belted.meters - 50) < 1e-9 && abs(belted.pieces.reduce(0) { $0 + $1.meters } - 50) < 1e-9, "treadmill distance")
+check(belted.pieces.count == 4 && belted.pieces.last?.end == belted.end, "treadmill pieces")
+check(belted.pauses.count == 1 && belted.pauses[0].from == began.addingTimeInterval(10) && belted.pauses[0].to == began.addingTimeInterval(20), "treadmill pause")
+check(abs(belted.meters(from: began.addingTimeInterval(5), to: began.addingTimeInterval(25)) - 15) < 1e-9, "distance in a window")
+check(TreadmillMath.circumference(meters: 100, pulses: 625) == 0.16 && TreadmillMath.circumference(beltMeters: 2.5, laps: 10, pulses: 125) == 0.2, "calibration")
+check(TreadmillMath.circumference(meters: 100, pulses: 3) == nil && TreadmillMath.circumference(meters: 0, pulses: 100) == nil, "too little to calibrate")
+
+func span(_ id: String, _ from: Double, _ to: Double, ours: Bool, indoor: Bool = true) -> TreadmillMath.Workout {
+    .init(id: id, start: began.addingTimeInterval(from), end: began.addingTimeInterval(to), ours: ours, indoor: indoor)
+}
+let both = TreadmillMath.match([span("watch", -5, 50, ours: false), span("mine", 0, 45, ours: true)], [belted])
+check(abs((both.meters["watch"] ?? 0) - 50) < 1e-9 && both.hidden == ["mine"], "the Watch's run gets the sensor's distance")
+let partly = TreadmillMath.match([span("watch", 0, 25, ours: false), span("mine", 0, 45, ours: true)], [belted])
+check(partly.meters["watch"] != nil && partly.hidden.isEmpty, "a Watch workout that stopped early doesn't hide the whole run")
+let elsewhere = TreadmillMath.match([span("outside", 0, 45, ours: false, indoor: false), span("long", 0, 600, ours: false)], [belted])
+check(elsewhere.meters.isEmpty && elsewhere.hidden.isEmpty, "outdoor and barely covered runs are left alone")
+check(TreadmillSaving.unlessRecorded.writes(recorded: false) && !TreadmillSaving.unlessRecorded.writes(recorded: true)
+      && TreadmillSaving.always.writes(recorded: true) && !TreadmillSaving.never.writes(recorded: false), "duplicate setting")
+
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

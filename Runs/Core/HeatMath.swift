@@ -1,4 +1,6 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Foundation
 
 /// Working out a heat map: which runs belong together, which route is the usual one, and when each run is drawn.

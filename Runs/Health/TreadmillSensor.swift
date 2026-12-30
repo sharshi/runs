@@ -1,0 +1,152 @@
+import CoreBluetooth
+import Foundation
+import Observation
+
+/// Talks to the sensor on the treadmill over Bluetooth. The sensor keeps count by itself,
+/// so the phone only has to be nearby when you calibrate or save a run.
+@MainActor @Observable
+final class TreadmillSensor: NSObject {
+    enum Link: Equatable { case off, searching, connected, unavailable(String) }
+    struct Problem: LocalizedError { var errorDescription: String? }
+
+    private(set) var link = Link.off
+    private(set) var status: TreadmillStatus?
+    /// When `status` arrived, which dates the run.
+    private(set) var statusAt = Date.now
+    /// Belt travel per pulse in meters, once you've calibrated. Otherwise the sensor's own figure is used.
+    private(set) var calibration = UserDefaults.standard.object(forKey: "treadmillCircumference") as? Double
+
+    var circumference: Double { calibration ?? Double(status?.circumferenceMm ?? 160) / 1000 }
+
+    @ObservationIgnored private var central: CBCentralManager?
+    @ObservationIgnored private var peripheral: CBPeripheral?
+    @ObservationIgnored private var control: CBCharacteristic?
+    @ObservationIgnored private var wanted = false
+    @ObservationIgnored private var chunk: CheckedContinuation<TreadmillLogChunk?, Never>?
+
+    private static let service = CBUUID(string: "7A1E0001-5C1D-4B8E-9F2A-3D6C2B9A7E10")
+    private static let statusID = CBUUID(string: "7A1E0002-5C1D-4B8E-9F2A-3D6C2B9A7E10")
+    private static let controlID = CBUUID(string: "7A1E0003-5C1D-4B8E-9F2A-3D6C2B9A7E10")
+    private static let logID = CBUUID(string: "7A1E0004-5C1D-4B8E-9F2A-3D6C2B9A7E10")
+
+    /// Asks for Bluetooth the first time, so it's only called once you open the treadmill screen.
+    func start() {
+        wanted = true
+        if central == nil { central = CBCentralManager(delegate: self, queue: .main) } else { scan() }
+    }
+
+    func stop() {
+        wanted = false
+        central?.stopScan()
+        if let peripheral { central?.cancelPeripheralConnection(peripheral) }
+        forget()
+        link = .off
+    }
+
+    private func scan() {
+        guard wanted, peripheral == nil, central?.state == .poweredOn else { return }
+        link = .searching
+        central?.scanForPeripherals(withServices: [Self.service])
+    }
+
+    private func forget() {
+        peripheral = nil; control = nil; status = nil
+        chunk?.resume(returning: nil); chunk = nil
+    }
+
+    func send(_ command: TreadmillCommand) {
+        guard let peripheral, let control else { return }
+        peripheral.writeValue(command.data, for: control, type: .withResponse)
+    }
+
+    func calibrate(_ meters: Double) {
+        calibration = meters
+        UserDefaults.standard.set(meters, forKey: "treadmillCircumference")
+        send(.circumference(mm: Int((meters * 1000).rounded())))
+    }
+
+    /// The sensor's 10 second counts for the current run, fetched a few at a time.
+    func counts() async throws -> [Int] {
+        var out: [Int] = []
+        while true {
+            let from = out.count
+            guard let next = await request(from: from), next.from == from else { throw Problem(errorDescription: "The sensor stopped answering. Try again.") }
+            out += next.counts
+            if out.count >= next.total || next.counts.isEmpty { return out }
+        }
+    }
+
+    private func request(from: Int) async -> TreadmillLogChunk? {
+        guard control != nil, chunk == nil else { return nil }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(5))
+            chunk?.resume(returning: nil); chunk = nil
+        }
+        defer { timeout.cancel() }
+        return await withCheckedContinuation { chunk = $0; send(.log(from: from)) }
+    }
+}
+
+// The manager runs on the main queue, so every callback is already on the main actor.
+extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
+    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        MainActor.assumeIsolated {
+            switch central.state {
+            case .poweredOn: scan()
+            case .poweredOff: forget(); link = .unavailable("Bluetooth is off.")
+            case .unauthorized: link = .unavailable("Allow Bluetooth for Runs in iPhone Settings.")
+            case .unsupported: link = .unavailable("This device has no Bluetooth.")
+            default: break
+            }
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didDiscover found: CBPeripheral, advertisementData: [String: Any], rssi: NSNumber) {
+        MainActor.assumeIsolated {
+            central.stopScan()
+            peripheral = found
+            found.delegate = self
+            central.connect(found)
+        }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
+        MainActor.assumeIsolated { p.discoverServices([Self.service]) }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
+        MainActor.assumeIsolated { forget(); scan() }
+    }
+
+    nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
+        MainActor.assumeIsolated {
+            guard wanted, p == peripheral else { return }
+            forget(); scan()
+        }
+    }
+
+    nonisolated func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
+        MainActor.assumeIsolated {
+            for service in p.services ?? [] { p.discoverCharacteristics([Self.statusID, Self.controlID, Self.logID], for: service) }
+        }
+    }
+
+    nonisolated func peripheral(_ p: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        MainActor.assumeIsolated {
+            for c in service.characteristics ?? [] {
+                if c.uuid == Self.controlID { control = c } else { p.setNotifyValue(true, for: c) }
+            }
+            guard control != nil else { return }
+            link = .connected
+            if let calibration { send(.circumference(mm: Int((calibration * 1000).rounded()))) }
+        }
+    }
+
+    nonisolated func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
+        MainActor.assumeIsolated {
+            guard let data = c.value else { return }
+            if c.uuid == Self.statusID, let new = TreadmillStatus(data) { status = new; statusAt = .now }
+            if c.uuid == Self.logID, let new = TreadmillLogChunk(data) { chunk?.resume(returning: new); chunk = nil }
+        }
+    }
+}

@@ -13,3 +13,5 @@ Local.xcconfig
 *.p12
 *.p8
 .env*
+.pio/
+__pycache__/
