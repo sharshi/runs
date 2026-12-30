@@ -45,10 +45,12 @@ final class TreadmillStore {
         // Only now is it safe to clear the sensor.
         sensor.send(.reset(session: s.session))
         if record.workout != nil { return "Already in Apple Health." }
-        if try await saving.writes(recorded: recordedElsewhere(record)) {
+        let other = try await recordedElsewhere(record)
+        if saving.writes(recorded: other.recorded, byTreadmileWatch: other.byTreadmileWatch) {
             try await addToHealth(record)
             return "Saved to Apple Health."
         }
+        if other.byTreadmileWatch { return "Treadmile on your Watch already saved this run." }
         return saving == .never ? "Kept in Runs. Not written to Health." : "Your Watch already recorded this run. Runs shows it with the sensor's distance."
     }
 
@@ -68,15 +70,17 @@ final class TreadmillStore {
         records = rest
     }
 
-    private func recordedElsewhere(_ r: TreadmillRecord) async throws -> Bool {
+    private func recordedElsewhere(_ r: TreadmillRecord) async throws -> (recorded: Bool, byTreadmileWatch: Bool) {
         let during = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForWorkouts(with: .running), HKQuery.predicateForSamples(withStart: r.start, end: r.end)
         ])
         let found = try await HKSampleQueryDescriptor(predicates: [.workout(during)], sortDescriptors: []).result(for: store)
-        return found.contains { $0.sourceRevision.source != HKSource.default() }
+        let watch = found.contains { $0.metadata?[TreadmillMath.exactKey] as? Bool == true }
+        return (watch || found.contains { $0.sourceRevision.source != HKSource.default() }, watch)
     }
 
     func addToHealth(_ r: TreadmillRecord) async throws {
+        if try await recordedElsewhere(r).byTreadmileWatch { throw Problem(errorDescription: "Treadmile on your Watch already saved this run.") }
         let share: Set<HKSampleType> = [HKObjectType.workoutType(), Self.distance]
         try await store.requestAuthorization(toShare: share, read: [HKObjectType.workoutType(), Self.distance])
         guard share.allSatisfy({ store.authorizationStatus(for: $0) == .sharingAuthorized }) else {

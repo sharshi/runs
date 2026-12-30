@@ -29,8 +29,9 @@ Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`;
 - `Runs/Core/HeatMath.swift`, `Runs/Image/HeatFilm.swift`: the heat map. It groups runs by city, finds the usual route, and draws the film live while saving it as a video, for any month or year. Nothing is made until a theme is picked and Make the film is tapped. Themes are in `Runs/Image/HeatTheme.swift`, including one built from the current look.
 - `Runs/Core/Hidden.swift`: everything kept off the pictures (home circle, painted roads, start and finish) and the one function that cuts a route. `Runs/Views/RoadPainter.swift` is where roads are painted.
 - `docs/images`: the README's pictures and GIFs. Make them only from invented runs in the simulator, never from real ones. The wall and banner used a scratch copy with extra invented routes in other cities.
-- `treadmill-sensor/`: firmware for an ESP32 that counts the treadmill roller, and its Bluetooth protocol. Its math is in `firmware/lib/TreadmillCore`; test with `pio test -e native`. Its packets must match `Runs/Core/TreadmillMath.swift`; both test suites use the same bytes.
-- `Runs/Health/TreadmillSensor.swift` (Bluetooth), `TreadmillStore.swift` (the only code that writes to Health), `Runs/Views/TreadmillView.swift` (in Settings). Parts and setup: `README.md`, `docs/MONDAY.md`.
+- `treadmile/`: Treadmile, the DIY treadmill sensor. Firmware for an ESP32 that counts the roller, and its Bluetooth protocol. Its math is in `firmware/lib/TreadmillCore`; test with `pio test -e native`. Its packets must match `Runs/Core/TreadmillMath.swift`; both test suites use the same bytes.
+- `RunsWatch/`: the Treadmile Watch app. It shares `Core/RunMath.swift`, `Core/TreadmillMath.swift` and `Health/TreadmillSensor.swift` with the iPhone app (a membership exception on the `Runs` folder in `project.pbxproj`), so keep those free of UIKit and HealthKit. New shared files have to be added to that list.
+- `Runs/Health/TreadmillSensor.swift` (Bluetooth), `TreadmillStore.swift` (the iPhone's only Health writing), `Runs/Views/TreadmillView.swift` (in Settings). Parts and setup: `README.md`, `docs/MONDAY.md`.
 - `Tools/icon.swift`: draws the app icon. Change it there and rerun, not in the PNGs.
 
 ## Decisions so far
@@ -53,13 +54,16 @@ Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`;
 - On the heat map, places where many runs start or finish are hidden for every run (`Privacy.busyEnds`), because dozens of trimmed starts would draw a ring around the front door. It follows the Hide start and finish setting. Sample runs skip it.
 - Saved runs and cards stay in Caches on the phone and aren't backed up. Changing a privacy setting deletes the saved cards.
 
-- The treadmill sensor keeps the run itself, so the app needs no background Bluetooth.
+- The treadmill sensor keeps the run itself, so the iPhone app needs no background Bluetooth.
+- The Watch turns off its own distance estimate, and marks its workout with `TreadmillMath.exactKey`. The iPhone never writes a second workout beside a marked one.
+- The product name Treadmile covers the sensor, its Watch app and the README title. The iPhone app is still Runs.
 - A Watch workout can't be edited, so its treadmill distance is replaced inside Runs only, and the app's own copy is hidden (`TreadmillMath.match`).
 
 ## Known limits
 
 - Apple Maps snapshots can't recolor single streets or hide street names. Tint, wash and saturation apply to the whole map. OpenFreeMap was discussed as a second map source.
-- The treadmill sensor hasn't run on real hardware yet. Parts arrive January 4, 2027.
+- Treadmile hasn't run on real hardware yet. Parts arrive January 4, 2027.
+- The Watch app doesn't pick a workout back up if it crashes mid-run. The sensor still has the distance, so save from the iPhone.
 - Heart rate drift is rough: it uses GPS distance and includes the warm-up.
 
 ## Not built yet

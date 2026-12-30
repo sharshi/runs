@@ -35,7 +35,7 @@ struct SettingsView: View {
                         Button("Turn on notifications in iPhone Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }
                     }
                 } header: { Text("Notifications") } footer: { Text("When a run syncs, you get a notification. Tap it to open the run in a new random look, ready to share. Recaps are announced on the first of the month.") }
-                Section("Treadmill") {
+                Section("Treadmile") {
                     NavigationLink("Treadmill sensor") { TreadmillView() }
                 }
                 Section {

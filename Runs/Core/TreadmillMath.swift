@@ -1,12 +1,13 @@
 import Foundation
 
-// The treadmill sensor's math. The packets are described in treadmill-sensor/PROTOCOL.md.
+// The treadmill sensor's math. The packets are described in treadmile/PROTOCOL.md.
 
 /// What the sensor says once a second.
 struct TreadmillStatus: Equatable {
     var moving, active, simulated: Bool
     var session, revolutions: Int
-    var circumferenceMm: Int
+    /// Belt travel per pulse, in meters.
+    var circumference: Double
     /// Seconds since this session began, and since the last pulse.
     var elapsed, idle: Double
     var movingSeconds: Double
@@ -17,7 +18,7 @@ struct TreadmillStatus: Equatable {
         func u16(_ i: Int) -> Int { Int(b[i]) | Int(b[i + 1]) << 8 }
         func u32(_ i: Int) -> Int { u16(i) | u16(i + 2) << 16 }
         moving = b[1] & 1 != 0; active = b[1] & 2 != 0; simulated = b[1] & 4 != 0
-        session = u16(2); revolutions = u32(4); circumferenceMm = u16(8)
+        session = u16(2); revolutions = u32(4); circumference = Double(u16(8)) / 10_000
         elapsed = Double(u32(10)) / 1000; idle = Double(u32(14)) / 1000
         movingSeconds = Double(u16(18))
     }
@@ -37,11 +38,11 @@ struct TreadmillLogChunk: Equatable {
 }
 
 enum TreadmillCommand {
-    case circumference(mm: Int), reset(session: Int), log(from: Int)
+    case circumference(meters: Double), reset(session: Int), log(from: Int)
 
     var data: Data {
         let (code, value): (UInt8, Int) = switch self {
-        case .circumference(let mm): (1, mm)
+        case .circumference(let meters): (1, Int((meters * 10_000).rounded()))
         case .reset(let session): (2, session)
         case .log(let from): (3, from)
         }
@@ -114,7 +115,14 @@ enum TreadmillMath {
     }
 
     /// A running workout in Health, as far as matching it to the sensor goes.
-    struct Workout { var id: String; var start, end: Date; var ours, indoor: Bool }
+    struct Workout {
+        var id: String; var start, end: Date; var ours, indoor: Bool
+        /// Recorded by Treadmile on the Watch, so its distance is already the sensor's.
+        var exact = false
+    }
+
+    /// Marks a workout in Health whose distance came straight from the sensor.
+    static let exactKey = "TreadmileSensorDistance"
 
     private static func shared(_ a: Date, _ b: Date, _ c: Date, _ d: Date) -> Double { max(0, min(b, d).timeIntervalSince(max(a, c))) }
 
@@ -123,7 +131,7 @@ enum TreadmillMath {
     static func match(_ workouts: [Workout], _ records: [TreadmillRecord]) -> (meters: [String: Double], hidden: Set<String>) {
         var meters: [String: Double] = [:], hidden: Set<String> = []
         let others = workouts.filter { !$0.ours && $0.indoor }
-        for w in others {
+        for w in others where !w.exact {
             // At least half of the workout has to be covered by the sensor, or it's left as the Watch had it.
             let covered = records.reduce(0) { $0 + shared(w.start, w.end, $1.start, $1.end) }
             let measured = records.reduce(0) { $0 + $1.meters(from: w.start, to: w.end) }
@@ -132,9 +140,46 @@ enum TreadmillMath {
         for mine in workouts where mine.ours {
             // Only hidden when the other one has nearly all of it.
             let length = mine.end.timeIntervalSince(mine.start)
-            if others.contains(where: { meters[$0.id] != nil && shared(mine.start, mine.end, $0.start, $0.end) >= length * 0.8 }) { hidden.insert(mine.id) }
+            if others.contains(where: { ($0.exact || meters[$0.id] != nil) && shared(mine.start, mine.end, $0.start, $0.end) >= length * 0.8 }) { hidden.insert(mine.id) }
         }
         return (meters, hidden)
+    }
+}
+
+/// Turns the sensor's running count into the distance and speed of one Watch workout. The count is kept by
+/// the sensor, so anything covered while Bluetooth dropped out is picked up when it comes back.
+struct TreadmillTally {
+    private(set) var meters = 0.0
+    /// Meters per second over the last few seconds. Zero while the belt stands still.
+    private(set) var speed = 0.0
+    /// The sensor's session being counted.
+    private(set) var session: Int?
+    /// The sensor's session held distance from before this workout, so it mustn't be cleared afterwards.
+    private(set) var startedEarlier = false
+    /// The sensor was pretending at some point, so none of this may be saved.
+    private(set) var pretend = false
+    private var revolutions = 0
+    private var recent: [(elapsed: Double, meters: Double)] = []
+
+    /// `sinceStart` is how long ago the workout began, in seconds.
+    mutating func update(_ s: TreadmillStatus, sinceStart: Double) {
+        if s.simulated { pretend = true }
+        guard s.active else { speed = 0; return }
+        if s.session != session || s.revolutions < revolutions {
+            // A session younger than the workout counts from zero; an older one only from here on.
+            let new = s.elapsed <= sinceStart + 2
+            if !new && session == nil { startedEarlier = true }
+            revolutions = new ? 0 : s.revolutions
+            session = s.session
+            recent = []
+        }
+        meters += Double(s.revolutions - revolutions) * s.circumference
+        revolutions = s.revolutions
+        recent.append((s.elapsed, meters))
+        recent.removeAll { s.elapsed - $0.elapsed > 8 }
+        if s.moving, let first = recent.first, s.elapsed - first.elapsed >= 2 {
+            speed = (meters - first.meters) / (s.elapsed - first.elapsed)
+        } else { speed = 0 }
     }
 }
 
@@ -143,8 +188,10 @@ enum TreadmillSaving: String, CaseIterable {
     case unlessRecorded, always, never
 
     /// `recorded` means another app or the Watch already has a running workout for this time.
-    func writes(recorded: Bool) -> Bool {
-        switch self {
+    /// If Treadmile on the Watch recorded it, a second one is never written, whatever the setting.
+    func writes(recorded: Bool, byTreadmileWatch: Bool = false) -> Bool {
+        if byTreadmileWatch { return false }
+        return switch self {
         case .always: true
         case .never: false
         case .unlessRecorded: !recorded

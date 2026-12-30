@@ -5,7 +5,7 @@
 using namespace treadmill;
 
 static Session s;
-void setUp() { s.reset(); s.setCircumference(200); s.setNextId(7); }
+void setUp() { s.reset(); s.setCircumference(2000); s.setNextId(7); }
 void tearDown() {}
 
 /// Pulses every `every` ms from `from` to `to`, both included.
@@ -66,17 +66,17 @@ void aLongRestStartsANewRun() {
 }
 
 void circumferenceIsLimited() {
-  s.setCircumference(5);
-  TEST_ASSERT_EQUAL(200, s.circumference());
-  s.setCircumference(150);
-  TEST_ASSERT_EQUAL(150, s.circumference());
+  s.setCircumference(50);
+  TEST_ASSERT_EQUAL(2000, s.circumference());
+  s.setCircumference(1503);
+  TEST_ASSERT_EQUAL(1503, s.circumference());
 }
 
 // The same bytes are decoded by the app's checks in Checks/main.swift.
 void packets() {
   belt(1000, 61000, 100);
   uint8_t out[20];
-  const uint8_t status[] = {1, 3, 7, 0, 0x59, 2, 0, 0, 200, 0, 0x54, 0xEC, 0, 0, 0xF4, 1, 0, 0, 60, 0};
+  const uint8_t status[] = {1, 3, 7, 0, 0x59, 2, 0, 0, 0xD0, 0x07, 0x54, 0xEC, 0, 0, 0xF4, 1, 0, 0, 60, 0};
   TEST_ASSERT_EQUAL(20, encodeStatus(s, 61500, false, out));
   TEST_ASSERT_EQUAL_UINT8_ARRAY(status, out, 20);
   const uint8_t log[] = {7, 0, 5, 0, 7, 0, 100, 0, 1, 0};

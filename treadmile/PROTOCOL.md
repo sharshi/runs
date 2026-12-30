@@ -1,6 +1,6 @@
-# What the sensor says over Bluetooth
+# What Treadmile says over Bluetooth
 
-The sensor is called `Treadmill`. All numbers are little-endian. The firmware writes these packets in
+The sensor advertises as `Treadmile`. All numbers are little-endian. The firmware writes these packets in
 `firmware/lib/TreadmillCore`, and the app reads them in `Runs/Core/TreadmillMath.swift`. Both are tested
 against the same bytes.
 
@@ -27,7 +27,7 @@ This is a small part of each standard: there's no control point, so nothing can 
 | 1 | bit 0 belt moving, bit 1 session active, bit 2 pretend |
 | 2–3 | session number |
 | 4–7 | pulses in this session |
-| 8–9 | belt travel per pulse, mm |
+| 8–9 | belt travel per pulse, 0.1 mm |
 | 10–13 | ms since the session began |
 | 14–17 | ms since the last pulse |
 | 18–19 | seconds the belt has been moving |
@@ -38,7 +38,7 @@ The board has no clock. The phone dates a session by subtracting these from its 
 
 | Code | Value |
 |---|---|
-| 1 | set belt travel per pulse, 10–2000 mm (kept through power off) |
+| 1 | set belt travel per pulse in 0.1 mm, 100–20000 (kept through power off) |
 | 2 | clear the session with this number, once the phone has saved it |
 | 3 | send the log starting at this piece |
 

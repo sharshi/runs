@@ -14,8 +14,8 @@ bool PulseFilter::edge(bool low, uint64_t us) {
   return true;
 }
 
-void Session::setCircumference(uint16_t mm) {
-  if (mm >= kMinCircumferenceMm && mm <= kMaxCircumferenceMm) mm_ = mm;
+void Session::setCircumference(uint16_t tenths) {
+  if (tenths >= kMinCircumference && tenths <= kMaxCircumference) travel_ = tenths;
 }
 
 void Session::reset() {
@@ -63,7 +63,7 @@ double Session::speed(uint64_t ms) const {
   double between = double(last_ - oldest) / (recentCount_ - 1);
   // Once a pulse is overdue, the belt can only be going slower than that.
   double since = double(ms - last_);
-  return mm_ / (since > between ? since : between);  // mm per ms is m/s
+  return travel_ / 10.0 / (since > between ? since : between);  // mm per ms is m/s
 }
 
 namespace {

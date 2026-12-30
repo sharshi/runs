@@ -8,7 +8,9 @@ Runs has no accounts, ads, analytics or tracking, and no server of its own. The 
 
 With your permission, Runs reads your running workouts from Apple Health: routes, distance, times, heart rate, active calories and steps. It uses them to show your stats and make pictures and videos. The one thing it writes to Apple Health is a treadmill run measured by your own treadmill sensor (an indoor running workout and its distance), and only when you save it.
 
-The sensor is optional. The app uses Bluetooth only to talk to it, from the treadmill screen. You can turn access off at any time in the Health app.
+The sensor is optional. The iPhone app uses Bluetooth only to talk to it, from the treadmill screen.
+
+The Treadmile Watch app reads your heart rate and active energy while you record a run, and saves that run to Apple Health. It sends nothing anywhere else. You can turn access off at any time in the Health app.
 
 ## What stays on your phone
 

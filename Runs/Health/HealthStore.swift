@@ -33,8 +33,9 @@ final class HealthStore {
             workouts = Dictionary(found.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
             // The treadmill sensor's distance goes on the matching workouts, and the app's own duplicates are left out.
             let match = TreadmillMath.match(found.map {
-                TreadmillMath.Workout(id: $0.uuid.uuidString, start: $0.startDate, end: $0.endDate, ours: $0.sourceRevision.source == HKSource.default(),
-                      indoor: $0.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true)
+                let exact = $0.metadata?[TreadmillMath.exactKey] as? Bool == true
+                return TreadmillMath.Workout(id: $0.uuid.uuidString, start: $0.startDate, end: $0.endDate, ours: !exact && $0.sourceRevision.source == HKSource.default(),
+                                             indoor: $0.metadata?[HKMetadataKeyIndoorWorkout] as? Bool == true, exact: exact)
             }, TreadmillRecords.load())
             runs = found.filter { !match.hidden.contains($0.uuid.uuidString) }.map {
                 var run = Self.summary($0)

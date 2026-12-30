@@ -1,4 +1,4 @@
-// Treadmill speed and distance sensor: M5Stack ATOM Lite + KY-003 Hall sensor on G22.
+// Treadmile, a treadmill speed and distance sensor: M5Stack ATOM Lite + KY-003 Hall sensor on G22.
 // Wiring and flashing: ../../../docs/MONDAY.md. Bluetooth packets: ../../PROTOCOL.md.
 #include <Arduino.h>
 #include <NimBLEDevice.h>
@@ -59,7 +59,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 };
 
 static void setupBluetooth() {
-  NimBLEDevice::init("Treadmill");
+  NimBLEDevice::init("Treadmile");
   NimBLEServer* server = NimBLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
 
@@ -85,7 +85,7 @@ static void setupBluetooth() {
   ad.setFlags(0x06);
   ad.setCompleteServices16({NimBLEUUID((uint16_t)0x1814), NimBLEUUID((uint16_t)0x1826)});
   ad.setServiceData(NimBLEUUID((uint16_t)0x1826), std::string("\x01\x01\x00", 3));  // available; a treadmill
-  ad.setName("Treadmill");
+  ad.setName("Treadmile");
   more.setCompleteServices(NimBLEUUID(SERVICE_UUID));
   NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
   advertising->setAdvertisementData(ad);
@@ -105,7 +105,7 @@ static void handleCommands() {
     switch (c.kind) {
       case CommandKind::circumference:
         session.setCircumference(c.value);
-        prefs.putUShort("mm", session.circumference());
+        prefs.putUShort("travel", session.circumference());
         break;
       case CommandKind::reset:  // only the session the phone has saved
         if (session.active() && session.id() == c.value) session.reset();
@@ -153,7 +153,7 @@ static void handleButton(uint64_t ms) {
 static void simulate(uint64_t ms) {
   static double next = 0;
   if (!simulating) { next = 0; return; }
-  double interval = session.circumference() / kSimSpeeds[simSpeed];  // ms
+  double interval = session.circumference() / 10.0 / kSimSpeeds[simSpeed];  // ms
   if (next == 0 || ms - next > 1000) next = ms;
   while (next <= ms) { addPulse(uint64_t(next)); next += interval; }
 }
@@ -176,14 +176,14 @@ static void showStatus(uint64_t ms, uint64_t flashUntil) {
 void setup() {
   Serial.begin(115200);
   prefs.begin("treadmill");
-  session.setCircumference(prefs.getUShort("mm", kDefaultCircumferenceMm));
+  session.setCircumference(prefs.getUShort("travel", kDefaultCircumference));
   session.setNextId(prefs.getUShort("next", 1));
   commands = xQueueCreate(8, sizeof(Command));
   pinMode(kSensorPin, INPUT_PULLUP);
   pinMode(kButtonPin, INPUT);
   attachInterrupt(digitalPinToInterrupt(kSensorPin), onEdge, CHANGE);
   setupBluetooth();
-  Serial.printf("Ready. %u mm per pulse.\n", session.circumference());
+  Serial.printf("Treadmile ready. %.1f mm per pulse.\n", session.circumference() / 10.0);
 }
 
 void loop() {

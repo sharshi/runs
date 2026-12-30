@@ -1,6 +1,8 @@
 <img src="docs/images/icon.png" width="80" alt="Runs app icon">
 
-# Runs
+# Treadmile
+
+Treadmile is a [DIY treadmill speed and distance sensor](#the-treadmill-sensor) with an Apple Watch app. It lives in Runs, my iPhone app, which is what most of this page is about.
 
 I wanted nicer pictures of my runs, so I made this. It's an iPhone app that reads your runs from Apple Health and draws each one as a card you can share. It also makes videos of your month or year.
 
@@ -36,11 +38,19 @@ Sharing a map of your runs can show people where you live. By default the app cu
 
 There's no account or server. The app does ask Apple for map images, and sends it a rough location to look up city names.
 
-## Treadmill sensor (DIY)
+## The treadmill sensor
 
-GPS is no help indoors. A magnet on the treadmill's front roller and a $6 sensor measure the belt instead, and the app saves the run to Apple Health, next to your Watch's heart rate. Parts arrive Monday, January 4, 2027; it hasn't run on real hardware yet.
+GPS is no help indoors. A magnet on the treadmill's front roller and a $6 sensor measure the belt instead. Parts arrive Monday, January 4, 2027; none of it has run on real hardware yet.
 
-![How the sensor works: magnet on the roller, Hall sensor, three jumper wires, ATOM Lite, Bluetooth to the Runs app, then Apple Health with Apple Watch heart rate](docs/treadmill-overview.svg)
+![Treadmile: magnet on the roller, Hall sensor, three jumper wires and an ATOM Lite, which talks over Bluetooth to an Apple Watch that records one Indoor Run in Apple Health, or to the Runs iPhone app](docs/treadmile-overview.svg)
+
+### On your Apple Watch
+
+Open Treadmile, tap **Start**, run, tap **Stop**. It shows heart rate, pace, distance and whether the sensor is connected. You get one Indoor Run in Apple Health, with the Watch's heart rate and energy (so your Activity rings fill) and the roller's distance. The iPhone can stay in another room.
+
+### Without a Watch
+
+The sensor counts on its own. When you're done, open Runs, then Settings, Treadmill sensor, and tap **Finish and save**. That screen is also where you calibrate.
 
 ### Parts
 
@@ -66,12 +76,12 @@ Also needed, not ordered: a USB-C data cable and USB power.
 ### More
 
 - [Monday checklist](docs/MONDAY.md): wiring, bench test, flashing, mounting and calibration
-- [Firmware](treadmill-sensor/firmware), built with PlatformIO
-- [Bluetooth protocol](treadmill-sensor/PROTOCOL.md)
+- [Firmware](treadmile/firmware), built with PlatformIO
+- [Bluetooth protocol](treadmile/PROTOCOL.md)
 
 ## Building it
 
-You need Xcode (I use 27) and iOS 17 or later. There are no packages to install.
+You need Xcode (I use 27) and iOS 17 or later, plus watchOS 10 or later for the Watch app. There are no packages to install.
 
 To try it in the simulator, open `Runs.xcodeproj`, run it, and tap "Try sample runs".
 

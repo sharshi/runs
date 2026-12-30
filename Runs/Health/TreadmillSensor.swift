@@ -16,8 +16,10 @@ final class TreadmillSensor: NSObject {
     /// Belt travel per pulse in meters, once you've calibrated. Otherwise the sensor's own figure is used.
     private(set) var calibration = UserDefaults.standard.object(forKey: "treadmillCircumference") as? Double
 
-    var circumference: Double { calibration ?? Double(status?.circumferenceMm ?? 160) / 1000 }
+    var circumference: Double { calibration ?? status?.circumference ?? 0.16 }
 
+    /// Called for every status, about once a second. The Watch counts distance from it.
+    @ObservationIgnored var onStatus: (@MainActor (TreadmillStatus) -> Void)?
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var control: CBCharacteristic?
@@ -50,7 +52,12 @@ final class TreadmillSensor: NSObject {
     }
 
     private func forget() {
-        peripheral = nil; control = nil; status = nil
+        peripheral = nil
+        drop()
+    }
+
+    private func drop() {
+        control = nil; status = nil
         chunk?.resume(returning: nil); chunk = nil
     }
 
@@ -62,7 +69,7 @@ final class TreadmillSensor: NSObject {
     func calibrate(_ meters: Double) {
         calibration = meters
         UserDefaults.standard.set(meters, forKey: "treadmillCircumference")
-        send(.circumference(mm: Int((meters * 1000).rounded())))
+        send(.circumference(meters: meters))
     }
 
     /// The sensor's 10 second counts for the current run, fetched a few at a time.
@@ -94,7 +101,7 @@ extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
             switch central.state {
             case .poweredOn: scan()
             case .poweredOff: forget(); link = .unavailable("Bluetooth is off.")
-            case .unauthorized: link = .unavailable("Allow Bluetooth for Runs in iPhone Settings.")
+            case .unauthorized: link = .unavailable("Allow Bluetooth for this app in Settings.")
             case .unsupported: link = .unavailable("This device has no Bluetooth.")
             default: break
             }
@@ -121,7 +128,9 @@ extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         MainActor.assumeIsolated {
             guard wanted, p == peripheral else { return }
-            forget(); scan()
+            // A pending connection waits as long as it takes, and works better than scanning when the screen is off.
+            drop(); link = .searching
+            central.connect(p)
         }
     }
 
@@ -138,14 +147,14 @@ extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
             }
             guard control != nil else { return }
             link = .connected
-            if let calibration { send(.circumference(mm: Int((calibration * 1000).rounded()))) }
+            if let calibration { send(.circumference(meters: calibration)) }
         }
     }
 
     nonisolated func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
         MainActor.assumeIsolated {
             guard let data = c.value else { return }
-            if c.uuid == Self.statusID, let new = TreadmillStatus(data) { status = new; statusAt = .now }
+            if c.uuid == Self.statusID, let new = TreadmillStatus(data) { status = new; statusAt = .now; onStatus?(new) }
             if c.uuid == Self.logID, let new = TreadmillLogChunk(data) { chunk?.resume(returning: new); chunk = nil }
         }
     }

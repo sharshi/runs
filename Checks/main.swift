@@ -146,13 +146,13 @@ check(facts(false, false, 8046.72).1 == "2 h 25 min of running" && facts(false, 
 check(facts(true, false, 0, metric: true) == ("3 runs, longest 16.09 km", "Most in month 7, 18 km"), "best month")
 
 // The treadmill sensor. The bytes are the ones the firmware's tests expect.
-let status = TreadmillStatus(Data([1, 3, 7, 0, 0x59, 2, 0, 0, 200, 0, 0x54, 0xEC, 0, 0, 0xF4, 1, 0, 0, 60, 0]))
+let status = TreadmillStatus(Data([1, 3, 7, 0, 0x59, 2, 0, 0, 0xD0, 0x07, 0x54, 0xEC, 0, 0, 0xF4, 1, 0, 0, 60, 0]))
 check(status?.moving == true && status?.active == true && status?.simulated == false && status?.session == 7 && status?.revolutions == 601, "treadmill status")
-check(status?.circumferenceMm == 200 && status?.elapsed == 60.5 && status?.idle == 0.5 && status?.movingSeconds == 60, "treadmill status times")
+check(status?.circumference == 0.2 && status?.elapsed == 60.5 && status?.idle == 0.5 && status?.movingSeconds == 60, "treadmill status times")
 check(TreadmillStatus(Data([2, 0])) == nil, "short status")
 let chunk = TreadmillLogChunk(Data([7, 0, 5, 0, 7, 0, 100, 0, 1, 0]))
 check(chunk?.session == 7 && chunk?.from == 5 && chunk?.total == 7 && chunk?.counts == [100, 1], "treadmill log")
-check(TreadmillCommand.circumference(mm: 160).data == Data([1, 160, 0]) && TreadmillCommand.log(from: 300).data == Data([3, 44, 1]), "treadmill commands")
+check(TreadmillCommand.circumference(meters: 0.16).data == Data([1, 0x40, 0x06]) && TreadmillCommand.log(from: 300).data == Data([3, 44, 1]), "treadmill commands")
 
 let began = Date(timeIntervalSince1970: 1_800_000_000)
 let belted = TreadmillRecord(session: 7, start: began, end: began.addingTimeInterval(45), revolutions: 250, circumference: 0.2, movingSeconds: 35, counts: [100, 0, 50, 50, 50])
@@ -174,6 +174,34 @@ let elsewhere = TreadmillMath.match([span("outside", 0, 45, ours: false, indoor:
 check(elsewhere.meters.isEmpty && elsewhere.hidden.isEmpty, "outdoor and barely covered runs are left alone")
 check(TreadmillSaving.unlessRecorded.writes(recorded: false) && !TreadmillSaving.unlessRecorded.writes(recorded: true)
       && TreadmillSaving.always.writes(recorded: true) && !TreadmillSaving.never.writes(recorded: false), "duplicate setting")
+
+// Treadmile on the Watch: its workout is the only one.
+var watchRun = span("watch", -5, 50, ours: false); watchRun.exact = true
+let one = TreadmillMath.match([watchRun, span("mine", 0, 45, ours: true)], [belted])
+check(one.meters.isEmpty && one.hidden == ["mine"], "the Watch's own distance stays, and the phone's copy hides")
+check(TreadmillSaving.allCases.allSatisfy { !$0.writes(recorded: true, byTreadmileWatch: true) }, "never a second workout beside Treadmile's")
+
+func said(_ session: Int, _ revolutions: Int, elapsed: Double, moving: Bool = true, pretend: Bool = false) -> TreadmillStatus {
+    func le(_ v: Int, _ n: Int) -> [UInt8] { (0..<n).map { UInt8(v >> (8 * $0) & 0xFF) } }
+    let flags: UInt8 = (moving ? 1 : 0) | 2 | (pretend ? 4 : 0)
+    var bytes: [UInt8] = [1, flags]
+    for (value, size) in [(session, 2), (revolutions, 4), (2000, 2), (Int(elapsed * 1000), 4), (0, 4), (0, 2)] { bytes += le(value, size) }
+    return TreadmillStatus(Data(bytes))!
+}
+var tally = TreadmillTally()
+tally.update(said(3, 10, elapsed: 1), sinceStart: 5)
+tally.update(said(3, 60, elapsed: 6), sinceStart: 10)
+check(abs(tally.meters - 12) < 1e-9 && abs(tally.speed - 2) < 1e-9 && !tally.startedEarlier, "a new session counts from zero \(tally.meters) \(tally.speed)")
+tally.update(said(3, 660, elapsed: 66), sinceStart: 70)
+check(abs(tally.meters - 132) < 1e-9, "distance missed while disconnected is picked up")
+tally.update(said(3, 660, elapsed: 70, moving: false), sinceStart: 74)
+check(tally.speed == 0, "a stopped belt has no speed")
+tally.update(said(4, 20, elapsed: 3), sinceStart: 100)
+check(abs(tally.meters - 136) < 1e-9, "a restarted sensor adds on")
+var late = TreadmillTally()
+late.update(said(3, 5000, elapsed: 900), sinceStart: 0)
+late.update(said(3, 5010, elapsed: 901, pretend: true), sinceStart: 1)
+check(abs(late.meters - 2) < 1e-9 && late.startedEarlier && late.pretend, "an older session only counts from the start of the workout")
 
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

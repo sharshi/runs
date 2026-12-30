@@ -6,8 +6,9 @@
 
 namespace treadmill {
 
-constexpr uint16_t kDefaultCircumferenceMm = 160;  // about a 2 inch roller; calibrate from the app
-constexpr uint16_t kMinCircumferenceMm = 10, kMaxCircumferenceMm = 2000;
+// Belt travel per pulse, in tenths of a millimeter.
+constexpr uint16_t kDefaultCircumference = 1600;   // about a 2 inch roller; calibrate from the app
+constexpr uint16_t kMinCircumference = 100, kMaxCircumference = 20000;
 constexpr uint32_t kStopAfterMs = 3000;            // no pulse for this long: the belt has stopped
 constexpr uint32_t kNewSessionAfterMs = 30 * 60 * 1000;
 constexpr uint8_t kPulsesToStart = 3;              // one nudge of the roller doesn't start a run
@@ -32,8 +33,8 @@ private:
 /// One run: from the first movement until it's reset, or until the belt starts again after a long rest.
 class Session {
 public:
-  void setCircumference(uint16_t mm);
-  uint16_t circumference() const { return mm_; }
+  void setCircumference(uint16_t tenthsOfMm);
+  uint16_t circumference() const { return travel_; }
   /// The number given to the next session, so the phone can tell sessions apart.
   void setNextId(uint16_t id) { nextId_ = id; }
   uint16_t nextId() const { return nextId_; }
@@ -44,7 +45,7 @@ public:
   bool active() const { return active_; }
   uint16_t id() const { return id_; }
   uint32_t revolutions() const { return revolutions_; }
-  double meters() const { return revolutions_ * (mm_ / 1000.0); }
+  double meters() const { return revolutions_ * (travel_ / 10000.0); }
   bool moving(uint64_t ms) const { return active_ && ms - last_ < kStopAfterMs; }
   double speed(uint64_t ms) const;  // meters per second
   uint32_t elapsedMs(uint64_t ms) const { return active_ ? uint32_t(ms - start_) : 0; }
@@ -55,7 +56,7 @@ public:
 
 private:
   void count(uint64_t ms);
-  uint16_t mm_ = kDefaultCircumferenceMm, id_ = 0, nextId_ = 1, used_ = 0;
+  uint16_t travel_ = kDefaultCircumference, id_ = 0, nextId_ = 1, used_ = 0;
   bool active_ = false;
   uint64_t start_ = 0, last_ = 0;
   uint32_t revolutions_ = 0, movingMs_ = 0;

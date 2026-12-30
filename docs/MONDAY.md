@@ -1,13 +1,16 @@
-# Monday, January 4: parts day
+# Treadmile: Monday, January 4 (parts day)
 
 ## Before Monday (no parts needed)
 
-- [ ] Build the app in Xcode and fix any errors. **The treadmill code for the iPhone has not been compiled yet**;
-      only its math has been tested.
+- [ ] Build in Xcode and fix any errors. **The treadmill code for the iPhone and the whole Watch app have not been
+      compiled yet**; only their shared math has been tested. The `Runs` scheme builds both (Xcode needs the
+      watchOS platform installed).
+- [ ] Put it on your iPhone, then the Watch: turn on Developer Mode on the Watch (Settings, Privacy &
+      Security), and run the `RunsWatch` scheme on it. It shows up as **Treadmile**. Allow Health and Bluetooth.
 - [ ] Install PlatformIO (the VS Code extension, or `pip install platformio`), then build and test the firmware:
 
 ```bash
-cd treadmill-sensor/firmware && pio test -e native && pio run -e atom
+cd treadmile/firmware && pio test -e native && pio run -e atom
 ```
 
 - [ ] Find a **USB-C data cable** and a USB power supply for the ATOM Lite. They aren't in the order.
@@ -34,10 +37,10 @@ The wires are male-to-female: **male end into the ATOM Lite's socket, female end
 ## 2. Flash it
 
 ```bash
-cd treadmill-sensor/firmware && pio run -e atom -t upload && pio device monitor
+cd treadmile/firmware && pio run -e atom -t upload && pio device monitor
 ```
 
-You should see `Ready. 160 mm per pulse.` and a blinking blue light. If no serial port appears, try another
+You should see `Treadmile ready. 160.0 mm per pulse.` and a blinking blue light. If no serial port appears, try another
 cable, then M5Stack's USB driver.
 
 | Light | Meaning |
@@ -68,8 +71,13 @@ or power it from 5 V only with a voltage divider on S.
 - [ ] On the iPhone: Runs, Settings, Treadmill sensor. Allow Bluetooth. Watch the distance climb.
 - [ ] After 30 seconds or so, tap **End pretend run**. It should report a distance. This tests fetching the run
       from the sensor. Pretend runs are never saved or written to Health.
+- [ ] On the Watch: open Treadmile, wait for the green dot, tap **Start**. Heart rate, pace and distance should
+      move. Tap **Stop**: it says no workout was saved, because the run was pretend.
 - [ ] Hold the button again to go back to the real sensor.
-- [ ] Real test: wave the magnet for a minute, wait a few seconds, tap **Finish and save**. Check the run in the
+- [ ] Real Watch test: tap **Start**, wave the magnet for two minutes, stop, tap **Stop**. Health should show
+      exactly one Indoor Run, with distance and heart rate. Walk out of Bluetooth range partway through another
+      one while still waving (or unpair and return): the distance should catch up.
+- [ ] Real iPhone test: wave the magnet for a minute, wait a few seconds, tap **Finish and save**. Check the run in the
       Health app, then delete it (swipe the row under Saved).
 
 ## 5. Mount it
@@ -101,8 +109,17 @@ good as the treadmill's own figure.
 
 ## 7. First run
 
-- [ ] With a Watch: start **Indoor Run** on it, run, stop the belt, **end the Watch workout**, wait a minute for
-      it to reach the phone, then **Finish and save**. With the setting at "Unless my Watch already did", Runs
-      shows the Watch's run with the sensor's distance, and writes no second workout.
-- [ ] Without a Watch: run, stop the belt, **Finish and save**. Runs writes an indoor run to Health.
-- [ ] Compare with the treadmill's display, and check the card in Runs.
+**With the Watch (the usual way)**
+
+- [ ] Open Treadmile on the Watch, check the green dot, tap **Start**, then start the belt.
+- [ ] Stop the belt, wait a few seconds, tap **Stop**. Don't also start Apple's Workout app.
+- [ ] Check Health and Fitness: one Indoor Run, with heart rate, distance and your rings. Then check the card in Runs.
+
+If the sensor is out of reach when you tap Stop, the workout saves with what it had. Use **Finish and save** on
+the iPhone: Runs then shows the full distance on that same workout, without writing another.
+
+**Without a Watch**
+
+- [ ] Run, stop the belt, then on the iPhone: **Finish and save**. Runs writes an indoor run to Health.
+
+**Either way:** compare with the treadmill's display.

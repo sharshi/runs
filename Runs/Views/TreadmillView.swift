@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The treadmill sensor: the run it's counting, saving it, and calibration.
+/// Treadmile, the treadmill sensor: the run it's counting, saving it, and calibration.
 struct TreadmillView: View {
     @Environment(HealthStore.self) private var health
     @Environment(LookLibrary.self) private var looks
@@ -29,15 +29,15 @@ struct TreadmillView: View {
                 }
                 .pickerStyle(.inline).labelsHidden()
             } header: { Text("Save to Apple Health") } footer: {
-                Text("Wearing a Watch? Start an indoor run on it, and end it before you save here. Runs then shows that one workout, with the Watch's heart rate and the sensor's distance. The Watch's own figure in Apple's Fitness app stays as it was.")
+                Text("Wearing a Watch? Start and stop the run in Treadmile on it, and there's nothing to save here. If you use Apple's Workout app instead, end that run before saving: Runs shows it with the sensor's distance, though Apple's Fitness app keeps the Watch's own figure.")
             }
             calibration
             if !treadmill.records.isEmpty { saved }
         }
-        .navigationTitle("Treadmill").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Treadmile").navigationBarTitleDisplayMode(.inline)
         .onAppear { sensor.start() }
         .onDisappear { sensor.stop() }
-        .alert("Treadmill", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {} message: { Text(message ?? "") }
+        .alert("Treadmile", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {} message: { Text(message ?? "") }
     }
 
     private var current: some View {
