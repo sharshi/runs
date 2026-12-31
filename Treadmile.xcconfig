@@ -1,0 +1,6 @@
+// Turns Treadmile on. Don't use this file on its own: include it from Local.xcconfig (or, for the
+// release that ships Treadmile, from the end of Config.xcconfig).
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) TREADMILE
+EXCLUDED_SOURCE_FILE_NAMES =
+INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = Runs uses Bluetooth to read your Treadmile treadmill sensor.
+INFOPLIST_KEY_NSHealthUpdateUsageDescription = Runs saves the treadmill runs measured by your sensor to Apple Health.

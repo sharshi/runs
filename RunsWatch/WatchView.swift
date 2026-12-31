@@ -39,6 +39,14 @@ struct WatchView: View {
                 .tint(workout.phase == .running ? .red : .green)
                 .disabled(workout.phase == .starting || workout.phase == .saving)
 
+                if workout.phase == .idle {
+                    if sensor.demo {
+                        Button("Leave demo") { sensor.endDemo() }
+                    } else if !connected {
+                        Button("Try a demo") { sensor.startDemo() }
+                    }
+                }
+
                 if let message = workout.message { Text(message).font(.footnote).multilineTextAlignment(.center) }
             }
             .monospacedDigit()
@@ -47,6 +55,7 @@ struct WatchView: View {
 
     private var connection: String {
         if case .unavailable(let why) = sensor.link { return why }
+        if sensor.demo { return "Demo" }
         if !connected { return "Looking for Treadmile" }
         return workout.tally.pretend && workout.phase == .running ? "Pretend run" : "Treadmile"
     }

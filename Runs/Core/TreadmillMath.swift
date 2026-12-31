@@ -37,6 +37,13 @@ struct TreadmillStatus: Equatable {
     var elapsed, idle: Double
     var movingSeconds: Double
 
+    init(moving: Bool, active: Bool, simulated: Bool, session: Int, revolutions: Int, circumference: Double, elapsed: Double) {
+        self.moving = moving; self.active = active; self.simulated = simulated
+        profile = .treadmill; sleepMinutes = 0; idle = 0
+        self.session = session; self.revolutions = revolutions; self.circumference = circumference
+        self.elapsed = elapsed; movingSeconds = elapsed
+    }
+
     init?(_ data: Data) {
         let b = [UInt8](data)
         guard b.count >= 20, b[0] == 1 else { return nil }
@@ -92,6 +99,8 @@ struct TreadmillRecord: Codable, Equatable, Identifiable {
     var counts: [Int]
     /// The Health workout the app wrote for it, if it did.
     var workout: String?
+    /// Made up by demo mode. It's only ever kept in the app.
+    var demo: Bool?
 
     static let bucket = 10.0
     var meters: Double { Double(revolutions) * circumference }
@@ -130,6 +139,32 @@ struct TreadmillRecord: Codable, Equatable, Identifiable {
     }
 }
 
+/// A made-up run, for trying Treadmile without a sensor: a walk that builds into an easy run.
+enum TreadmillDemo {
+    static let circumference = 0.16
+
+    /// The speed climbs from 1.6 to 2.9 m/s over the first minute, then sways a little.
+    static func meters(at t: Double) -> Double {
+        let t = max(0, t)
+        if t <= 60 { return 1.6 * t + 1.3 * t * t / 120 }
+        return 135 + 2.9 * (t - 60) + 6 * (1 - cos((t - 60) / 20))
+    }
+
+    private static func pulses(at t: Double) -> Int { Int(meters(at: t) / circumference) }
+
+    static func status(at t: Double) -> TreadmillStatus {
+        let n = pulses(at: t)
+        return TreadmillStatus(moving: n > 0, active: n > 0, simulated: true, session: 1, revolutions: n, circumference: circumference, elapsed: max(0, t))
+    }
+
+    /// Pulses in each 10 seconds up to `t`, as the sensor would log them.
+    static func counts(at t: Double) -> [Int] {
+        (0..<Int((max(0, t) / TreadmillRecord.bucket).rounded(.up))).map {
+            pulses(at: min(t, Double($0 + 1) * TreadmillRecord.bucket)) - pulses(at: Double($0) * TreadmillRecord.bucket)
+        }
+    }
+}
+
 enum TreadmillMath {
     /// Belt travel per pulse in meters, from a distance you know and the pulses counted over it.
     static func circumference(meters: Double, pulses: Int) -> Double? {
@@ -159,6 +194,7 @@ enum TreadmillMath {
     /// so one run doesn't show twice.
     static func match(_ workouts: [Workout], _ records: [TreadmillRecord]) -> (meters: [String: Double], hidden: Set<String>) {
         var meters: [String: Double] = [:], hidden: Set<String> = []
+        let records = records.filter { $0.demo != true }
         let others = workouts.filter { !$0.ours && $0.indoor }
         for w in others where !w.exact {
             // At least half of the workout has to be covered by the sensor, or it's left as the Watch had it.

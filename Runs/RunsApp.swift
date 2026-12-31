@@ -6,8 +6,10 @@ struct RunsApp: App {
     @State private var looks: LookLibrary
     @State private var privacy = PrivacySettings()
     @State private var watcher: RunWatcher
+    #if TREADMILE
     @State private var sensor = TreadmillSensor()
     @State private var treadmill = TreadmillStore()
+    #endif
 
     init() {
         let health = HealthStore(), looks = LookLibrary()
@@ -23,8 +25,10 @@ struct RunsApp: App {
                 .environment(looks)
                 .environment(privacy)
                 .environment(watcher)
+                #if TREADMILE
                 .environment(sensor)
                 .environment(treadmill)
+                #endif
         }
     }
 }

@@ -214,5 +214,23 @@ onBike += [UInt8](repeating: 0, count: 10)
 cycling.update(TreadmillStatus(Data(onBike))!, sinceStart: 60)
 check(cycling.meters == 0 && cycling.session == nil, "a bike unit isn't a run")
 
+// Demo mode: a believable run whose numbers agree with each other, and that never counts as a real one.
+let demo = TreadmillDemo.status(at: 125)
+check(demo.simulated && demo.active && demo.moving && demo.elapsed == 125, "demo status")
+check(TreadmillDemo.counts(at: 125).count == 13 && TreadmillDemo.counts(at: 125).reduce(0, +) == demo.revolutions, "demo log adds up")
+check((0..<600).allSatisfy { let v = TreadmillDemo.meters(at: Double($0 + 1)) - TreadmillDemo.meters(at: Double($0)); return v >= 1.5 && v <= 3.3 }, "demo speed")
+check(!TreadmillDemo.status(at: 0).active && TreadmillDemo.counts(at: 0).isEmpty, "demo starts empty")
+var demoRecord = belted; demoRecord.demo = true
+let ignored = TreadmillMath.match([span("watch", -5, 50, ours: false)], [demoRecord])
+check(ignored.meters.isEmpty, "a demo run never changes a real workout")
+check((try? JSONDecoder().decode(TreadmillRecord.self, from: JSONEncoder().encode(belted)))?.demo == nil, "older records aren't demos")
+
+// The build guide's links are plain until a tag is added.
+check(BuildGuide.parts.count == 4 && BuildGuide.parts.allSatisfy { BuildGuide.link($0)?.absoluteString == $0.page }, "plain part links")
+let tagged = ["www.amazon.com": URLQueryItem(name: "tag", value: "x-20")]
+check(BuildGuide.link(BuildGuide.parts[1], tags: tagged)?.absoluteString == "https://www.amazon.com/dp/B0F32JZWM7?tag=x-20"
+      && BuildGuide.link(BuildGuide.parts[3], tags: tagged)?.query?.contains("k=") == true && BuildGuide.link(BuildGuide.parts[3], tags: tagged)?.query?.hasSuffix("tag=x-20") == true
+      && BuildGuide.link(BuildGuide.parts[0], tags: tagged)?.absoluteString == BuildGuide.parts[0].page, "tagged part links")
+
 print(failures == 0 ? "All checks passed" : "\(failures) checks failed")
 exit(failures == 0 ? 0 : 1)

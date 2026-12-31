@@ -3,4 +3,12 @@
 //   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.runs
 DEVELOPMENT_TEAM =
 PRODUCT_BUNDLE_IDENTIFIER = org.example.runs
+
+// Treadmile, the treadmill sensor feature, ships after 1.0, so it's off: no code, no permission
+// prompts for it, and the Watch app is left out of the iPhone app. To build with it, add this line
+// to Local.xcconfig:  #include "Treadmile.xcconfig"
+// See docs/TREADMILL-FEATURE-PLAN.md.
+EXCLUDED_SOURCE_FILE_NAMES = RunsWatch.app
+
+// Last, so your own settings win.
 #include? "Local.xcconfig"

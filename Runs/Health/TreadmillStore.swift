@@ -1,3 +1,4 @@
+#if TREADMILE
 import Foundation
 import HealthKit
 import Observation
@@ -34,6 +35,13 @@ final class TreadmillStore {
         let counts = try await sensor.counts()
         var record = TreadmillRecord(session: s.session, start: now.addingTimeInterval(-s.elapsed), end: now.addingTimeInterval(-s.idle),
                                      revolutions: s.revolutions, circumference: sensor.circumference, movingSeconds: s.movingSeconds, counts: counts)
+        // A demo run is kept in the app, so the whole flow can be tried. Health is for real workouts only.
+        if sensor.demo {
+            record.demo = true
+            try keep(record)
+            sensor.send(.reset(session: s.session))
+            return "Demo run saved in Treadmile. It isn't written to Apple Health, which is only for real workouts."
+        }
         // A pretend run is never saved, so made-up miles can't reach Health.
         if s.simulated {
             sensor.send(.reset(session: s.session))
@@ -82,6 +90,7 @@ final class TreadmillStore {
     }
 
     func addToHealth(_ r: TreadmillRecord) async throws {
+        if r.demo == true { throw Problem(errorDescription: "Demo runs aren't written to Apple Health.") }
         if try await recordedElsewhere(r).byTreadmileWatch { throw Problem(errorDescription: "Treadmile on your Watch already saved this run.") }
         let share: Set<HKSampleType> = [HKObjectType.workoutType(), Self.distance]
         try await store.requestAuthorization(toShare: share, read: [HKObjectType.workoutType(), Self.distance])
@@ -123,3 +132,4 @@ final class TreadmillStore {
         try keep(gone)
     }
 }
+#endif

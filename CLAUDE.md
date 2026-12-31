@@ -6,6 +6,7 @@ Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`;
 
 - iOS 17+, SwiftUI, Swift 5 mode, no third-party packages. Open `Runs.xcodeproj` (built with Xcode 27).
 - The `Runs/` folder is a synchronized group: new files in it join the app automatically. Don't edit `project.pbxproj` to add them.
+- Treadmile is behind a flag that's off for version 1.0 (`TREADMILE`, set by `Treadmile.xcconfig`; include it from `Local.xcconfig`). Gate new iPhone treadmill code with `#if TREADMILE`, and build both ways. Rollout: `docs/TREADMILL-FEATURE-PLAN.md`.
 - Build check: `xcodebuild -project Runs.xcodeproj -scheme Runs -destination 'generic/platform=iOS Simulator' build`
 - Logic check (Mac or Linux, no Xcode needed), run from the repo root:
   `swiftc -O -swift-version 5 Runs/Core/*.swift Checks/main.swift -o /tmp/runs-check && /tmp/runs-check`
@@ -58,6 +59,8 @@ Personal running app for one iPhone. The full feature list is in `docs/SPEC.md`;
 - The Watch turns off its own distance estimate, and marks its workout with `TreadmillMath.exactKey`. The iPhone never writes a second workout beside a marked one.
 - The sensor signal is on G33, not G22, because deep sleep can only wake on an RTC pin.
 - Calibration and sleep time are stored on each unit, per machine (treadmill, bike, rower), never on the phone. Treadmill units don't sleep by default. Only treadmill runs go to Health.
+- We don't sell hardware. The app has a build-it-yourself guide (`TreadmillGuideView`, parts and links in `Runs/Core/BuildGuide.swift`).
+- Demo runs are kept in the app and never written to Health.
 - The product name Treadmile covers the sensor, its Watch app and the README title. The iPhone app is still Runs.
 - A Watch workout can't be edited, so its treadmill distance is replaced inside Runs only, and the app's own copy is hidden (`TreadmillMath.match`).
 

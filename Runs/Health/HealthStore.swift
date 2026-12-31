@@ -31,6 +31,7 @@ final class HealthStore {
             ).result(for: store)
             details.removeAll()
             workouts = Dictionary(found.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+            #if TREADMILE
             // The treadmill sensor's distance goes on the matching workouts, and the app's own duplicates are left out.
             let match = TreadmillMath.match(found.map {
                 let exact = $0.metadata?[TreadmillMath.exactKey] as? Bool == true
@@ -42,6 +43,9 @@ final class HealthStore {
                 if let meters = match.meters[run.id] { run.meters = meters; run.sensorMeters = meters }
                 return run
             }
+            #else
+            runs = found.map(Self.summary)
+            #endif
             state = .ready
         } catch {
             state = .failed(error.localizedDescription)

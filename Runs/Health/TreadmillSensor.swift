@@ -1,3 +1,4 @@
+#if TREADMILE
 import CoreBluetooth
 import Foundation
 import Observation
@@ -21,6 +22,9 @@ final class TreadmillSensor: NSObject {
 
     /// Called for every status, about once a second. The Watch counts distance from it.
     @ObservationIgnored var onStatus: (@MainActor (TreadmillStatus) -> Void)?
+    /// A made-up run is playing instead of a sensor.
+    private(set) var demo = false
+    @ObservationIgnored private var feed: Task<Void, Never>?
     @ObservationIgnored private var central: CBCentralManager?
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private var control: CBCharacteristic?
@@ -34,16 +38,39 @@ final class TreadmillSensor: NSObject {
 
     /// Asks for Bluetooth the first time, so it's only called once you open the treadmill screen.
     func start() {
+        guard !demo else { return }
         wanted = true
         if central == nil { central = CBCentralManager(delegate: self, queue: .main) } else { scan() }
     }
 
     func stop() {
+        feed?.cancel()
+        demo = false
         wanted = false
         central?.stopScan()
         if let peripheral { central?.cancelPeripheralConnection(peripheral) }
         forget()
         link = .off
+    }
+
+    /// Stands in for a sensor, sending a status a second just as one would.
+    func startDemo() {
+        stop()
+        demo = true
+        link = .connected
+        let began = Date.now
+        feed = Task {
+            while !Task.isCancelled {
+                let new = TreadmillDemo.status(at: Date.now.timeIntervalSince(began))
+                status = new; statusAt = .now; onStatus?(new)
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    func endDemo() {
+        stop()
+        start()
     }
 
     private func scan() {
@@ -63,6 +90,8 @@ final class TreadmillSensor: NSObject {
     }
 
     func send(_ command: TreadmillCommand) {
+        // Clearing the run is how a demo ends. Nothing else means anything without a sensor.
+        if demo { if case .reset = command { endDemo() }; return }
         guard let peripheral, let control else { return }
         peripheral.writeValue(command.data, for: control, type: .withResponse)
     }
@@ -91,6 +120,7 @@ final class TreadmillSensor: NSObject {
 
     /// The sensor's 10 second counts for the current run, fetched a few at a time.
     func counts() async throws -> [Int] {
+        if demo { return TreadmillDemo.counts(at: status?.elapsed ?? 0) }
         var out: [Int] = []
         while true {
             let from = out.count
@@ -115,6 +145,7 @@ final class TreadmillSensor: NSObject {
 extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         MainActor.assumeIsolated {
+            guard !demo else { return }
             switch central.state {
             case .poweredOn: scan()
             case .poweredOff: forget(); link = .unavailable("Bluetooth is off.")
@@ -175,3 +206,4 @@ extension TreadmillSensor: CBCentralManagerDelegate, CBPeripheralDelegate {
         }
     }
 }
+#endif

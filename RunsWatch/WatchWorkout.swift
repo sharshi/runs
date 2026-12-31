@@ -80,7 +80,7 @@ final class WatchWorkout: NSObject {
 
     /// Adds what the belt covered since last time. After a dropped connection that's one longer piece.
     private func writeDistance() async {
-        guard let builder, !tally.pretend else { return }
+        guard let builder, !tally.pretend, !sensor.demo else { return }
         let now = Date.now, meters = tally.meters - written, from = writtenAt
         writtenAt = now
         guard meters > 0, now > from else { return }
@@ -98,9 +98,12 @@ final class WatchWorkout: NSObject {
         await writeDistance()
         session.stopActivity(with: end)
         do {
-            if tally.pretend {
+            if tally.pretend || sensor.demo {
                 builder.discardWorkout()
-                message = "Pretend run. No workout saved."
+                let metric = Locale.current.measurementSystem == .metric
+                let ran = String(format: "%.2f %@", tally.meters / (metric ? 1000 : 1609.344), metric ? "km" : "mi")
+                message = sensor.demo ? "Demo finished: \(ran) in \(RunNumbers.clock(end.timeIntervalSince(started))). Not saved to Apple Health."
+                    : "Pretend run. No workout saved."
             } else {
                 try await builder.endCollection(at: end)
                 var notes: [String: Any] = [HKMetadataKeyIndoorWorkout: true]

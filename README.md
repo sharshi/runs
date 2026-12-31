@@ -4,6 +4,8 @@
 
 Treadmile is a [DIY treadmill speed and distance sensor](#the-treadmill-sensor) with an Apple Watch app. It lives in Runs, my iPhone app, which is what most of this page is about.
 
+Version 1.0 on the App Store is the running recap and share cards. Treadmile comes in a later update; it's switched off until then. See the [rollout plan](docs/TREADMILL-FEATURE-PLAN.md).
+
 I wanted nicer pictures of my runs, so I made this. It's an iPhone app that reads your runs from Apple Health and draws each one as a card you can share. It also makes videos of your month or year.
 
 ![Run cards in different colors and fonts, each with a route on a map](docs/images/cards.jpg)
@@ -39,6 +41,10 @@ Sharing a map of your runs can show people where you live. By default the app cu
 There's no account or server. The app does ask Apple for map images, and sends it a rough location to look up city names.
 
 ## The treadmill sensor
+
+**Build it yourself; no hardware is sold.** To turn the feature on in a build, add `#include "Treadmile.xcconfig"` to `Local.xcconfig`. The app then has the parts list, wiring, safety notes and steps under Settings, Treadmill sensor, and a demo run for trying it without a sensor (demo runs aren't written to Apple Health).
+
+> **Safety:** unplug the treadmill before mounting anything, and keep the wires and sensor away from the moving belt and roller. You build it at your own risk, and changing your treadmill may affect its warranty.
 
 GPS is no help indoors. A magnet on the treadmill's front roller and a $6 sensor measure the belt instead. Parts arrive Monday, January 4, 2027; none of it has run on real hardware yet.
 
@@ -83,6 +89,7 @@ Battery life is limited by the sensor, which has to stay powered to wake the boa
 
 ### More
 
+- [Rollout plan](docs/TREADMILL-FEATURE-PLAN.md): the feature flag, demo mode and what's left before release
 - [Monday checklist](docs/MONDAY.md): wiring, bench test, flashing, mounting and calibration
 - [Firmware](treadmile/firmware), built with PlatformIO
 - [Bluetooth protocol](treadmile/PROTOCOL.md)

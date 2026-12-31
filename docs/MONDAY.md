@@ -2,6 +2,9 @@
 
 ## Before Monday (no parts needed)
 
+- [ ] **Turn Treadmile on:** add `#include "Treadmile.xcconfig"` to `Local.xcconfig`. It's off otherwise, and
+      the app has no treadmill screen. (Remove the line before archiving version 1.0.)
+- [ ] After building, try the demo: Settings, Treadmill sensor, **Try a demo run**.
 - [ ] Build in Xcode and fix any errors. **The treadmill code for the iPhone and the whole Watch app have not been
       compiled yet**; only their shared math has been tested. The `Runs` scheme builds both (Xcode needs the
       watchOS platform installed).
